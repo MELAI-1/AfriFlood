@@ -177,6 +177,9 @@ class Trainer:
             keep = m > 0
             zs.append(z[keep].cpu().numpy())
             ys.append(y[keep].cpu().numpy())
+        if not zs or sum(z.size for z in zs) == 0:  # nothing observed: keep T = 1
+            self.temperature = 1.0
+            return self.temperature
         self.temperature = fit_temperature(np.concatenate(zs), np.concatenate(ys))
         return self.temperature
 

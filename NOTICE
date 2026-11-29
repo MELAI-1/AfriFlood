@@ -1,0 +1,21 @@
+AfriFlood
+Copyright 2026 AfriFlood contributors. Code licensed under the Apache License 2.0.
+
+Data derived by this software (not distributed in this repository) contain or
+are derived from the following sources, used under their respective terms:
+
+- Contains modified Copernicus Sentinel data 2015–2025 (Sentinel-1 GRD,
+  Sentinel-2 L2A), Copernicus Sentinel Data Legal Notice.
+- Produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus
+  Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European
+  Union and ESA; all rights reserved.
+- JRC Global Surface Water v1.4. Source: EC JRC/Google (Pekel et al., 2016,
+  Nature 540:418-422).
+- © ESA WorldCover project / Contains modified Copernicus Sentinel data (2021)
+  processed by ESA WorldCover consortium (Zanaga et al., 2022). CC BY 4.0.
+- This product incorporates data from the HydroSHEDS version 1 database
+  (© World Wildlife Fund, Inc.), used herein under license (Lehner et al., 2008).
+- CHIRPS daily v2.0 (Funk et al., 2015), Climate Hazards Center, UC Santa Barbara.
+
+See docs/data-licences.md for terms and open items before redistributing any
+derived dataset.

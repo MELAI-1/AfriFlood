@@ -4,8 +4,8 @@ build-backend = "hatchling.build"
 
 [project]
 name = "afriflood"
-version = "0.2.0"
-description = "Uncertainty-aware, transferable flood early-warning research for Africa"
+version = "0.3.0"
+description = "Observation-aware flood forecasting for data-sparse Africa, with a measurement of satellite label bias"
 readme = "README.md"
 requires-python = ">=3.11"
 license = { file = "LICENSE" }
@@ -24,6 +24,9 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+ee = [
+  "earthengine-api>=1.0",
+]
 train = [
   "lightning>=2.2",
   "mlflow>=2.12",

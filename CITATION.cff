@@ -1,0 +1,18 @@
+cff-version: 1.2.0
+message: "If you use AfriFlood, please cite it as below."
+title: "AfriFlood: observation-aware flood forecasting for data-sparse Africa"
+type: software
+authors:
+  - name: "AfriFlood contributors"
+version: 0.3.0
+date-released: 2026-11-29
+license: Apache-2.0
+repository-code: "https://github.com/MELAI-1/AfriFlood"
+keywords:
+  - flood forecasting
+  - remote sensing
+  - label bias
+  - missing not at random
+  - Sentinel-1
+  - Sentinel-2
+  - Africa

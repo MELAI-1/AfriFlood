@@ -6,143 +6,167 @@
 </p>
 
 <p align="center">
-  <b>Observation-aware, transferable flood forecasting for data-sparse African regions</b>
+  <b>Observation-aware flood forecasting for data-sparse Africa — and a measurement of what satellites miss.</b>
+</p>
+
+<p align="center">
+  <a href="https://github.com/MELAI-1/AfriFlood/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/MELAI-1/AfriFlood/actions/workflows/ci.yml/badge.svg"></a>
+  <img alt="Python 3.11+" src="https://img.shields.io/badge/python-3.11%2B-2a78d6">
+  <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/badge/code-Apache--2.0-1baf7a"></a>
+  <a href="docs/preregistration.md"><img alt="Pre-registered" src="https://img.shields.io/badge/hypotheses-pre--registered-eda100"></a>
 </p>
 
 ---
 
-AfriFlood is a research and decision-support project to evaluate whether openly
-available Earth-observation and geospatial data can support calibrated flood-risk
-forecasts at 1-, 3-, and 7-day lead times in regions with sparse gauges. Cameroon
-is the primary deep case study; continental Africa is an evaluation domain, not a
-claim of demonstrated generalization.
+<p align="center">
+  <img alt="Clouds come with floods: optical satellites are blocked by the storm that causes the flood; radar sees through" src="paper/figures/fig1_concept.png" width="760">
+</p>
 
-> **Research prototype.** This repository does not contain trained weights,
-> validated forecast maps, or a verified Cameroon event-label collection. The API
-> returns forecasts only when a validated forecast artifact is explicitly
-> configured. It is not an operational warning service and must not be used as
-> the sole basis for evacuation, emergency response, or insurance decisions.
+Where river gauges are sparse, satellite flood maps are the labels that flood
+models learn from and are judged on. Optical sensors cannot see through cloud,
+and **the clouds come with the rain that makes the flood**: optical flood labels
+are *missing not at random*. AfriFlood measures this bias cell-day by cell-day
+on real data, against cloud-independent Sentinel-1 radar. It also provides a
+benchmark and a PyTorch library that keep three things apart:
+- what flooded;
+- what a sensor actually saw;
+- which inputs were available.
 
-## Research question and contribution
+## Key findings
 
-Can a multimodal spatio-temporal model produce better calibrated 1-, 3-, and
-7-day probabilistic flood forecasts than strong climatology, persistence, and
-tabular baselines when evaluated on spatially and temporally held-out African
-regions, including a low-data Cameroon case?
+Bénoué river, northern Cameroon, 2015–2025.
 
-The proposed contribution is a **rigorous transfer-and-reliability evaluation
-protocol** for Africa: event-aware labels and observation-availability masks;
-spatial, temporal, country- and region-held-out evaluation; explicit low-data and
-missing-input tests; and calibration / uncertainty reporting alongside skill.
-Any model-specific novelty must be established against existing global flood
-forecasting work, not assumed from combining modalities.
+| | |
+|---|---|
+| Sentinel-2 can see the ground, after < 1 mm of rain | **42%** of acquisitions |
+| Sentinel-2 can see the ground, after ≥ 20 mm of rain | **16%** of acquisitions (Sentinel-1: 52%) |
+| Radar-detected flood cell-days Sentinel-2 never sees (±1 day), after ≥ 20 mm of rain | **91%** |
+| Wet-season flood windows a naive "unobserved = dry" pipeline turns into negatives | **73%** |
+| Agreement when both sensors do see a cell | S2 recalls **81%** of S1 floods |
 
-## Start here
+The bias is in *when* optical labels exist, not in what they say. The same
+measurement is being extended to a **10-basin pan-African panel** (see
+[Basins](#basins)).
 
-- [Project brief and scientific questions](docs/project-brief.md)
-- [Literature, novelty, and reading list](docs/literature.md)
-- [Datasets, access, licensing, and label protocol](docs/datasets.md)
-- [Experimental protocol](docs/experiments.md)
-- [Repository map and file descriptions](docs/repository-guide.md)
-- [API, dashboard wireframe, and deployment](docs/application.md)
-- [30-day plan and paper plan](docs/roadmap-and-paper.md)
-- [Risks and rejection analysis](docs/risks.md)
-- [Responsible use and alert policy](docs/responsible-use.md)
+Results of the pre-registered tests are reported as they came out, including
+null and inverted ones:
+
+| Pre-registered hypothesis | Verdict |
+|---|---|
+| H1: observation-aware training beats naive labels | not supported (2 of 3 seeds) |
+| H1b: naive labels increase under-forecasting | **supported** (3 of 3 seeds) |
+| H2: availability gating protects against rainfall outages | not supported |
+| H3: optical-label training under-forecasts heavy-rain floods (real data) | not supported, **inverted** |
+
+Details: [preregistration](docs/preregistration.md),
+[H1/H2](docs/results_h1_h2.md), [H3](docs/results_h3.md),
+[paper draft](paper/draft.md).
+
+## Install
+
+```bash
+git clone https://github.com/MELAI-1/AfriFlood && cd AfriFlood
+python -m pip install -e ".[dev]"          # add ".[ee]" to extract real data
+pytest                                      # 30 tests
+```
 
 ## Quick start
-
-Python 3.11 or newer is required. Install the package and development tools:
-
-```bash
-python -m venv .venv
-source .venv/bin/activate
-python -m pip install -e ".[dev]"
-pre-commit install
-pytest
-ruff check .
-```
-
-Inspect the versioned source manifest without downloading any data:
-
-```bash
-python -m afriflood.data.manifest --manifest configs/data/sources.yaml
-```
-
-Run the API locally:
-
-```bash
-uvicorn afriflood.api.app:app --reload
-```
-
-The health endpoint is available at `http://127.0.0.1:8000/health`. Forecast
-requests return HTTP 503 until a validated JSON forecast artifact is mounted and
-`AFRIFLOOD_FORECAST_PATH` points to it; this is intentional, not a dummy forecast.
-See [application setup](docs/application.md) for the artifact schema and Docker.
-
-## Library at a glance
 
 ```python
 import afriflood as af
 
-cube  = af.datasets.make_synthetic_cube(n_days=730, size=48)        # AfriFlood-Synth
+# AfriFlood-Synth: six climate archetypes, routed hydrology, rain-correlated clouds,
+# and the latent truth, so every model is scored on observed AND true floods.
+cube  = af.datasets.make_synthetic_cube(n_days=730, size=48)
 split = af.splits.make_split(cube, "lro", test_regions=["cameroon_like"])
-model = af.models.AfriFloodNet()                                     # hazard head, gated modalities
 train = af.datasets.FloodTileDataset(cube, split.train, split.train_pixels)
 val   = af.datasets.FloodTileDataset(cube, split.val, split.train_pixels)
+
+model   = af.models.AfriFloodNet()     # gated modalities, river routing, hazard head
 trainer = af.training.Trainer(model, af.training.TrainConfig(label_policy="observed"))
-trainer.fit(train, val)
+trainer.fit(train, val)                # unobserved windows are masked, not called dry
 ```
+
+Real data, for any basin in the panel or any box you define:
+
+```bash
+python scripts/extract_ee.py --project <your-ee-project> --region logone   # Earth Engine → data/raw/ee/
+python scripts/build_real_cube.py --region logone                          # FloodCube + S1 vs S2 report
+```
+
+## Synthetic benchmark
+
+<p align="center">
+  <img alt="PR-AUC at 3 days against true floods, three protocols" src="paper/figures/fig4_synthetic.png" width="760">
+</p>
+
+PR-AUC at 3 days against the latent truth, mean of 3 seeds:
+
+| Method | temporal | spatial blocks | leave-region-out |
+|---|---|---|---|
+| Logistic regression | 0.486 | 0.492 | 0.406 |
+| Gradient boosting | 0.408 | 0.362 | 0.352 |
+| **AfriFlood-Net** | **0.535** | **0.500** | **0.439** |
+| AfriFlood-Net, oracle labels (upper bound) | 0.539 | 0.541 | 0.444 |
+
+On a held-out climate, AfriFlood-Net reaches 0.439 against an upper bound of
+0.444. AfriFlood-Synth validates the protocol and the pipeline; it is **not**
+evidence of real-world forecast skill.
+
+## Basins
+
+Ten river floodplains, each a 1.4° × 1.2° box at 0.01° (≈ 1 km), daily
+2015–2025. Each carries CHIRPS rain, Sentinel-1 and Sentinel-2 flood labels with
+their own observation masks, and a HydroSHEDS drainage graph.
+
+| Regime | Basins |
+|---|---|
+| Sahelian | Inner Niger Delta (Mali) · Niger at Niamey (Niger) |
+| Sudanian | Bénoué at Garoua (Cameroon) · Logone floodplain (Cameroon–Chad) |
+| Nilotic | Sudd wetland (South Sudan) |
+| Equatorial | Ubangi at Impfondo (Congo) |
+| East African | Lower Tana (Kenya) · Shabelle at Beledweyne (Somalia) |
+| Southern African | Lower Shire (Malawi–Mozambique) · Okavango Delta (Botswana) |
+
+## What is inside
 
 | Module | Contents |
 |---|---|
-| `afriflood.datasets` | `FloodCube` (inputs, latent truth, label-observation mask), `FloodTileDataset`, AfriFlood-Synth generator |
-| `afriflood.splits` | temporal / leave-region-out / spatial-block splits with leakage checks |
-| `afriflood.models` | `AfriFloodNet` (modality gating, monotone discrete-time hazard head), `masked_bce` |
+| `afriflood.datasets` | `FloodCube` (latent flood / sensor observation / input availability), `FloodTileDataset`, AfriFlood-Synth, Earth Engine extraction, real-cube assembly (HAND, sensor-only false-alarm screening) |
+| `afriflood.models` | `AfriFloodNet`: modality gating, river routing on the drainage graph, monotone discrete-time hazard head |
 | `afriflood.baselines` | climatology, persistence, logistic regression, gradient boosting |
-| `afriflood.metrics` | PR-AUC, ROC-AUC, Brier/BSS, log loss, ECE, reliability curves, block bootstrap CIs |
-| `afriflood.calibration` | temperature scaling, monotone-horizon enforcement |
-| `afriflood.viz` | figure style and fixed method colours |
+| `afriflood.splits` | temporal, leave-region-out and spatial-block splits with leakage gaps |
+| `afriflood.metrics`, `.calibration` | PR-AUC, Brier/BSS, ECE, block bootstrap; temperature scaling |
+| `afriflood.experiments` | config-driven runner, report merger, S1-vs-S2 label-bias analysis, H3 |
+| `afriflood.excalidraw` | paper figures as editable Excalidraw scenes generated from run outputs |
 
-## Running experiments
+## Reproduce
 
 ```bash
-afriflood-run configs/experiments/synth_main.yaml --quick   # ~12 min smoke test (CPU)
-afriflood-run configs/experiments/synth_main.yaml           # full matrix
-afriflood-run configs/experiments/synth_main.yaml seeds=[0] train.epochs=5
+afriflood-run configs/experiments/synth_main.yaml            # synthetic benchmark (Slurm: cluster/narval/)
+python scripts/build_real_cube.py --region benoue            # real cube + label-bias report
+python scripts/run_h3.py                                     # pre-registered H3 (GPU recommended)
+python scripts/make_figures.py                               # figures → paper/figures/*.excalidraw
+python scripts/figure_server.py                              # then open scripts/export_excalidraw.html?f=…
 ```
 
-Each run writes `runs/<name>/<timestamp>/` with the resolved config, environment,
-`metrics.csv` (one row per protocol x scenario x method x seed x horizon x target),
-`results.md` tables with 95 % block-bootstrap CIs, and figures (`skill_by_lead`,
-`reliability_*`). Every metric is reported against **observed** labels (what a real
-study can measure) and, on AfriFlood-Synth only, the **oracle** latent truth.
+Every run writes its resolved config, environment and per-seed metrics. The
+hypotheses were registered in git before the runs that test them
+([`docs/preregistration.md`](docs/preregistration.md)).
 
-> AfriFlood-Synth results validate the protocol and pipeline. They are not
-> evidence of real-world forecast skill and must not be reported as such.
+## Responsible use
 
-The logo is generated from `scripts/make_logo.py` (SVG with outlined text + PNG).
+This is research software. It provides **no operational forecasts**, has no
+local validation yet, and must not be the basis for evacuation, emergency or
+insurance decisions. See [responsible use](docs/responsible-use.md) and
+[risks](docs/risks.md).
 
-## Repository status
+## Data and licences
 
-Implemented scaffolding includes typed request/response contracts, explicit
-artifact-backed API behavior, a small probabilistic PyTorch model, temperature
-scaling, deterministic manifest validation, a minimal dashboard, and focused
-tests. Data ingestion, event-label adjudication, trained models, operational
-forecast inputs, partner validation, and deployment credentials remain research
-work and are not represented as complete.
+Code: Apache-2.0. Derived data keep their providers' terms (CHIRPS, Copernicus
+Sentinel and DEM, JRC Global Surface Water, ESA WorldCover, HydroSHEDS). See
+[`docs/data-licences.md`](docs/data-licences.md) and [`NOTICE`](NOTICE).
 
-## Reproducibility
+## Citation
 
-Record source product/version, access timestamp, license/terms snapshot,
-geospatial grid, processing code revision, split manifest, random seeds,
-configuration, and model artifact hash for every run. DVC is provided to version
-data pointers and outputs; configure a private or approved remote locally rather
-than committing credentials or redistributing restricted source data. MLflow is
-the default experiment tracker and can be disabled for offline runs.
-
-## License
-
-Code is provided under Apache-2.0. Dataset terms remain those of their respective
-providers; they do not become Apache-2.0 by being used with this code. See
-[dataset terms](docs/datasets.md).
-
+See [`CITATION.cff`](CITATION.cff). A paper is in preparation.

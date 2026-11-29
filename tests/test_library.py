@@ -121,3 +121,15 @@ def test_river_routing_moves_information_downstream_only() -> None:
     upstream_mean = out[0, 0, 0]
     assert upstream_mean[0] == 0  # nothing upstream of the source
     assert torch.all(upstream_mean[1:] > 0)  # reaches every downstream cell
+
+
+def test_calibrate_without_validation_observations():
+    import afriflood as af
+
+    cube = af.datasets.make_synthetic_cube(n_days=120, size=16)
+    split = af.splits.make_split(cube, "lro", test_regions=["cameroon_like"])
+    train = af.datasets.FloodTileDataset(cube, split.train, split.train_pixels)
+    val = af.datasets.FloodTileDataset(cube, split.val, split.train_pixels)
+    cfg = af.training.TrainConfig(epochs=1)
+    trainer = af.training.Trainer(af.models.AfriFloodNet(), cfg).fit(train, val)
+    assert trainer.temperature > 0

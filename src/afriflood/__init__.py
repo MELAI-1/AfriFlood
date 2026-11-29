@@ -6,7 +6,7 @@
 >>> model = af.models.AfriFloodNet()
 """
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 
 from afriflood import (  # noqa: E402
     baselines,
