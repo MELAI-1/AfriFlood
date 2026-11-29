@@ -205,7 +205,10 @@ def run(cfg: dict) -> Path:
 
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
     if os.environ.get("SLURM_JOB_ID"):  # unique dir per (array) job
-        stamp += f"-j{os.environ['SLURM_JOB_ID']}"
+        # array tasks each get their own SLURM_JOB_ID; name dirs after the parent
+        # array id so `*-j<ARRAY_ID>_*` collects every task of one submission
+        job = os.environ.get("SLURM_ARRAY_JOB_ID") or os.environ["SLURM_JOB_ID"]
+        stamp += f"-j{job}"
         if os.environ.get("SLURM_ARRAY_TASK_ID"):
             stamp += f"_{os.environ['SLURM_ARRAY_TASK_ID']}"
     out = ROOT / "runs" / cfg["name"] / stamp
