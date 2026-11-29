@@ -227,6 +227,13 @@ def merge(run_dirs: list[Path], out: Path) -> Path:
     (out / "figures").mkdir(parents=True, exist_ok=True)
     methods = [m["name"] for m in cfg["methods"]]
     agg = aggregate(rows)
+    import csv
+
+    with (out / "metrics.csv").open("w", newline="") as f:  # per-seed rows, merged
+        fields = list(dict.fromkeys(k for r in rows for k in r))
+        w = csv.DictWriter(f, fieldnames=fields)
+        w.writeheader()
+        w.writerows(rows)
     (out / "summary.json").write_text(json.dumps(agg, indent=2))
     (out / "results.md").write_text(markdown_tables(agg, methods))
     fig_skill(agg, methods, out)
