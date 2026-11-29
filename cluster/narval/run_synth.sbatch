@@ -1,6 +1,6 @@
 #!/bin/bash
 # AfriFlood-Synth main experiment on Narval: one array task per (protocol, seed).
-#     sbatch --account=def-zonata cluster/narval/run_synth.sbatch
+#     sbatch --account=<account> cluster/narval/run_synth.sbatch
 # Merge afterwards (login node):
 #     afriflood-report $SCRATCH/afriflood/runs/synth_main/*-j<JOBID>_* --out $SCRATCH/afriflood/report
 #SBATCH --job-name=afriflood-synth
@@ -12,8 +12,8 @@
 #SBATCH --output=%x-%A_%a.out
 
 set -euo pipefail
-# Slurm reports the GPU/CPU sub-account (e.g. def-zonata_gpu); folders use the base name.
-ACCOUNT=${SLURM_JOB_ACCOUNT:-def-zonata}
+# Slurm reports the GPU/CPU sub-account (e.g. <account>_gpu); folders use the base name.
+ACCOUNT=${SLURM_JOB_ACCOUNT:?submit with sbatch --account=<account>}
 ACCOUNT=${ACCOUNT%_gpu}
 ACCOUNT=${ACCOUNT%_cpu}
 CODE_DIR=${CODE_DIR:-$HOME/projects/$ACCOUNT/$USER/AfriFlood}

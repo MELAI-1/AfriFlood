@@ -1,6 +1,6 @@
 #!/bin/bash
 # Pre-registered H3 on the real Bénoué cube (S1- vs S2-trained, 3 seeds + logistic).
-#     sbatch --account=def-zonata cluster/narval/run_h3.sbatch
+#     sbatch --account=<account> cluster/narval/run_h3.sbatch
 # Needs $WORK/data/processed/benoue-real-{s1,s2}.{npz,json} (copy them from the laptop).
 # Results: $WORK/runs/h3_benoue/h3.{md,json}
 #SBATCH --job-name=afriflood-h3
@@ -11,7 +11,7 @@
 #SBATCH --output=%x-%j.out
 
 set -euo pipefail
-ACCOUNT=${SLURM_JOB_ACCOUNT:-def-zonata}
+ACCOUNT=${SLURM_JOB_ACCOUNT:?submit with sbatch --account=<account>}
 ACCOUNT=${ACCOUNT%_gpu}
 ACCOUNT=${ACCOUNT%_cpu}
 CODE_DIR=${CODE_DIR:-$HOME/projects/$ACCOUNT/$USER/AfriFlood}

@@ -4,7 +4,7 @@
 #     bash cluster/narval/setup_env.sh
 set -euo pipefail
 
-ACCOUNT=${ACCOUNT:-def-zonata}
+ACCOUNT=${ACCOUNT:?export ACCOUNT=<your allocation, e.g. def-yourpi>}
 CODE_DIR=${CODE_DIR:-$HOME/projects/$ACCOUNT/$USER/AfriFlood}
 VENV=${VENV:-$HOME/venvs/afriflood}
 WORK=${WORK:-$SCRATCH/afriflood}   # data cache + runs (scratch: fast, purged after ~60 days)
