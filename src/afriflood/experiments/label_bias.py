@@ -32,7 +32,18 @@ from afriflood.datasets.real import (
 
 RAIN_BINS = (0.0, 1.0, 5.0, 20.0, np.inf)  # 3-day CHIRPS accumulation, mm
 RAIN_LABELS = ("<1 mm", "1-5 mm", "5-20 mm", ">=20 mm")
-WET_MONTHS = (6, 7, 8, 9, 10)
+WET_MONTHS = (6, 7, 8, 9, 10)  # Bénoué; equals flood_season() there
+
+
+def flood_season(raw: dict, n_months: int = 5) -> tuple[int, ...]:
+    """The ``n_months`` calendar months with the most CHIRPS rain over the month
+    and the one before (floods lag rain by routing). Not necessarily consecutive,
+    so bimodal regimes are handled. On the Bénoué this gives June–October."""
+    m = month_of(raw, np.arange(raw["n_days"]))
+    with np.errstate(invalid="ignore"):
+        mr = np.array([np.nanmean(raw["rain"][m == k]) for k in range(1, 13)])
+    lagged = mr + np.roll(mr, 1)
+    return tuple(sorted(int(k) + 1 for k in np.argsort(-lagged)[:n_months]))
 
 
 def _rain3(raw: dict, days: np.ndarray) -> np.ndarray:
@@ -50,8 +61,10 @@ def compare_sensors(
     cubes: dict | None = None,
     max_false_alarm: float = 0.01,
     windows: tuple[int, ...] = (1, 3, 5),
+    wet_months: tuple[int, ...] | None = None,
     **label_kw,
 ) -> dict:
+    WET_MONTHS = flood_season(raw) if wet_months is None else tuple(wet_months)
     hand = region_hand(raw)
     lab, rel = {}, {}
     for s in SENSORS:
@@ -63,7 +76,7 @@ def compare_sensors(
         lab[s] = {"flood": f, "obs": o, "day": days, "month": months, "false_alarm": fa}
         rel[s] = ~np.isin(months, bad)
         lab[s]["unreliable_months"] = bad
-    out: dict = {"unreliable_months": {s: lab[s]["unreliable_months"] for s in SENSORS}}
+    out: dict = {"wet_months": list(WET_MONTHS), "unreliable_months": {s: lab[s]["unreliable_months"] for s in SENSORS}}
     out["false_alarm_by_month"] = {
         s: lab[s]["false_alarm"].round(5).tolist() for s in SENSORS
     }

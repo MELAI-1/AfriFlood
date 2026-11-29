@@ -1,0 +1,44 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Excalidraw export</title>
+<style>
+  body { margin: 0; padding: 16px; background: #ffffff; font-family: sans-serif; }
+  #out svg { max-width: 100%; height: auto; border: 1px solid #eee; }
+</style>
+<!-- Run scripts/figure_server.py, open ?f=/paper/figures/<name>.excalidraw; the SVG is saved next to it -->
+<script>window.EXCALIDRAW_ASSET_PATH = "https://unpkg.com/@excalidraw/excalidraw@0.17.6/dist/";</script>
+<script src="https://unpkg.com/react@18.2.0/umd/react.production.min.js"></script>
+<script src="https://unpkg.com/react-dom@18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@excalidraw/excalidraw@0.17.6/dist/excalidraw.production.min.js"></script>
+</head>
+<body>
+<div id="out">loading…</div>
+<script>
+(async () => {
+  const f = new URLSearchParams(location.search).get("f");
+  const scene = await (await fetch(f)).json();
+  const svg = await ExcalidrawLib.exportToSvg({
+    elements: scene.elements,
+    appState: { ...scene.appState, exportBackground: true, exportWithDarkMode: false },
+    files: scene.files || {},
+  });
+  const out = document.getElementById("out");
+  out.innerHTML = "";
+  out.appendChild(svg);
+  window.__svg = svg.outerHTML;
+  const name = f.split("/").pop().replace(/\.excalidraw$/, ".svg");
+  const r = await fetch("/save?name=" + encodeURIComponent(name), { method: "POST", body: window.__svg });
+  const png = await ExcalidrawLib.exportToBlob({
+    elements: scene.elements,
+    appState: { ...scene.appState, exportBackground: true, exportWithDarkMode: false, exportScale: 2 },
+    files: scene.files || {},
+    mimeType: "image/png",
+  });
+  const r2 = await fetch("/save?name=" + encodeURIComponent(name.replace(/\.svg$/, ".png")), { method: "POST", body: png });
+  window.__saved = [r.status, r2.status];
+})().catch(e => { document.getElementById("out").textContent = "ERROR " + e; window.__svg = "ERROR " + e; });
+</script>
+</body>
+</html>

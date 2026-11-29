@@ -72,8 +72,24 @@ class Grid:
 
 
 REGIONS = {
-    # Benue (Bénoué) river around Garoua and downstream of Lagdo dam, N. Cameroon
-    "benoue": Grid(12.8, 8.8, 14.2, 10.0),
+    # Pan-African panel: river floodplains across the continent's flood regimes,
+    # every box 1.4 deg (E-W) x 1.2 deg (N-S) at 0.01 deg, centred on the floodplain.
+    # Sudanian
+    "benoue": Grid(12.8, 8.8, 14.2, 10.0),  # Benue at Garoua / below Lagdo dam, Cameroon
+    "logone": Grid(14.0, 11.0, 15.4, 12.2),  # Logone floodplain (Yaérés), Cameroon-Chad
+    # Sahelian
+    "niger_niamey": Grid(1.4, 12.9, 2.8, 14.1),  # Middle Niger at Niamey, Niger
+    "inner_niger_delta": Grid(-5.0, 14.0, -3.6, 15.2),  # Inner Niger Delta at Mopti, Mali
+    # Nilotic wetland
+    "sudd": Grid(30.4, 6.4, 31.8, 7.6),  # White Nile Sudd, South Sudan
+    # Equatorial (bimodal, persistent cloud)
+    "ubangi": Grid(17.4, 0.9, 18.8, 2.1),  # Ubangi/Congo at Impfondo, Rep. of Congo
+    # East African (bimodal rains)
+    "tana": Grid(39.4, -2.6, 40.8, -1.4),  # Lower Tana floodplain, Kenya
+    "shabelle": Grid(44.6, 4.0, 46.0, 5.2),  # Shabelle at Beledweyne, Somalia
+    # Southern African (austral summer rains)
+    "shire": Grid(34.6, -17.6, 36.0, -16.4),  # Lower Shire / Zambezi confluence, Malawi-Mozambique
+    "okavango": Grid(22.2, -20.0, 23.6, -18.8),  # Okavango Delta, Botswana
 }
 
 

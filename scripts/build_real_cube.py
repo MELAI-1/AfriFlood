@@ -84,7 +84,7 @@ def _markdown(res: dict, region: str) -> str:
         w = res["window7_wet_season"]
         L += [
             "",
-            "## 7-day benchmark labels, wet season (Jun–Oct issue days)",
+            f"## 7-day benchmark labels, flood season (months {res['wet_months']})",
             "",
             f"Of {w['s1_pos']} S1-positive (cell, window) labels, S2 labels "
             f"{w['frac_s2_positive']:.1%} positive, {w['frac_s2_negative']:.1%} negative "
