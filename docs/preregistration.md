@@ -112,3 +112,30 @@ negative results, with the commit hashes of code and configuration.
     |---|---|---|---|
     | `lro_sahel` | 0.412 | 0.327 | 0.353 |
     | `lro_equatorial` | 0.413 | 0.326 | 0.371 |
+- **D2 (2026-11-29, before any model is trained on real data):** H3
+  clarifications, fixed in `src/afriflood/experiments/h3.py` before running.
+  - *Inputs:* both models drop the `recent_obs` group (it is built from the
+    label sensor, so it would differ between the S1 and S2 models) and the
+    `season` group (as in the committed AfriFlood-Net defaults). Logistic
+    regression uses the same reduced channels.
+  - *Rain strata:* CHIRPS accumulated over the issue day and the 2 days before,
+    at the cell, binned as in `runs/real_benoue/label_bias.md`.
+  - *Bootstrap:* 2000 resamples of calendar weeks of wet-season test issue days.
+  - *AfriFlood-Net seeds:* 0, 1, 2. The decision uses the mean of the three
+    seeds' probabilities; per-seed results are reported alongside.
+  - *Supported* additionally requires the point estimates to satisfy both
+    stated predictions (R(≥20 mm) < 1 and R(≥20 mm) < R(<1 mm)).
+  - *Disclosure (recorded before the full run):* a smoke run of
+    `scripts/run_h3.py --smoke` was made on the laptop after D2 and `h3.py`
+    were written (file times 04:55:51 and 04:55:53), and its output was seen
+    (`runs/h3_benoue_smoke`). The H3 code and settings have not been changed
+    since.
+    - *Logistic:* this smoke run is effectively the final result, being
+      deterministic with the same settings, except for 200 instead of 2000
+      bootstrap resamples. R(<1 mm) = 1.18, R(≥20 mm) = 1.10, so it is
+      **not supported** (R(≥20 mm) > 1). The full run reports it again
+      unchanged.
+    - *AfriFlood-Net:* trained for 1 epoch and 1 seed only, so not a test of
+      H3. Its R increased with rain (0.76 → 0.93), the opposite direction to
+      the prediction.
+    - The full run is executed as registered regardless.
