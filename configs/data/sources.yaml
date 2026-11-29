@@ -1,0 +1,89 @@
+schema_version: 1
+study_area: Africa
+case_study: Cameroon
+sources:
+  - id: chirps_daily
+    provider: Climate Hazards Center / Digital Earth Africa
+    role: daily rainfall predictor
+    access: https://data.chc.ucsb.edu/products/CHIRPS-2.0/
+    access_method: direct download, cloud mirrors, or Digital Earth Africa services
+    license_status: public-domain statement for CHIRPS v2; re-check the selected version
+    version_note: CHIRPS v3 is now available; freeze a single version before experiments
+  - id: era5_land
+    provider: Copernicus Climate Change Service
+    role: land reanalysis predictors
+    access: https://cds.climate.copernicus.eu/
+    access_method: Climate Data Store API; account and terms acceptance required
+    license_status: Copernicus product terms; record product-specific attribution
+    version_note: Record dataset release and retrieval date
+  - id: sentinel2_l2a
+    provider: Copernicus / Digital Earth Africa
+    role: optical surface reflectance and water context
+    access: https://dataspace.copernicus.eu/
+    access_method: Copernicus Data Space APIs or approved DE Africa services
+    license_status: Copernicus Sentinel terms; check redistribution conditions
+    version_note: Cloud masks and acquisition availability must be retained
+  - id: wofs
+    provider: Digital Earth Africa
+    role: historical surface-water observations
+    access: https://explorer.digitalearth.africa/
+    access_method: Digital Earth Africa STAC / Open Data Cube services
+    license_status: verify product metadata and service terms before redistribution
+    version_note: WOfS observations are not complete flood labels
+  - id: copernicus_dem
+    provider: Copernicus / ESA
+    role: static terrain predictors
+    access: https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM
+    access_method: Copernicus Data Space Browser, API, or bulk access; registration may apply
+    license_status: GLO-30 and GLO-90 have free worldwide access; retain required attribution
+    version_note: DSM, not bare-earth DTM; document resolution
+  - id: hydrosheds
+    provider: WWF HydroSHEDS
+    role: rivers, basins, and flow routing
+    access: https://www.hydrosheds.org/
+    access_method: download from HydroSHEDS product pages
+    license_status: review the applicable HydroSHEDS terms and attribution for each product
+    version_note: archive product release and spatial resolution
+  - id: esa_worldcover
+    provider: European Space Agency
+    role: land-cover covariates
+    access: https://esa-worldcover.org/
+    access_method: ESA WorldCover download portal
+    license_status: product-specific CC BY 4.0 terms; verify for chosen release
+    version_note: select one release and align classes before use
+  - id: worldpop
+    provider: WorldPop
+    role: population exposure covariate
+    access: https://www.worldpop.org/
+    access_method: WorldPop data portal and documented downloads
+    license_status: varies by dataset; verify license and country/year coverage
+    version_note: population estimates are modeled, not census observations
+  - id: openstreetmap
+    provider: OpenStreetMap contributors
+    role: roads, buildings, settlements, and waterways
+    access: https://www.openstreetmap.org/
+    access_method: Overpass API or licensed regional extracts
+    license_status: ODbL 1.0; attribution and share-alike obligations may apply
+    version_note: record extraction date and feature completeness limitations
+  - id: dfo_events
+    provider: Dartmouth Flood Observatory
+    role: historical event candidate inventory
+    access: https://floodobservatory.colorado.edu/
+    access_method: archive and published event records; confirm access/terms
+    license_status: redistribution terms require verification; do not mirror by default
+    version_note: event records are not pixel-complete extents
+  - id: modis_viirs_flood
+    provider: NASA / partner product teams
+    role: satellite-observed flood extent evidence
+    access: https://www.earthdata.nasa.gov/
+    access_method: Earthdata Search and product-specific APIs
+    license_status: verify the specific product's terms, citation, and known limitations
+    version_note: cloud, revisit, and algorithm omissions create observation gaps
+  - id: cameroon_local_validation
+    provider: to be established with Cameroon partners
+    role: independent local validation, event reports, gauges, or impact records
+    access: partner agreement required; no dataset is assumed available
+    access_method: only with documented permissions and privacy review
+    license_status: unknown until an agreement is executed; exclude otherwise
+    version_note: not yet acquired; must not be presented as present in this repository
+

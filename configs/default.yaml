@@ -1,0 +1,34 @@
+defaults:
+  - data: sources
+  - _self_
+
+project:
+  name: afriflood
+  seed: 2026
+  horizons_days: [1, 3, 7]
+  region_of_interest: Cameroon
+
+model:
+  input_channels: 16
+  hidden_channels: 32
+  horizons: 3
+  dropout: 0.1
+
+training:
+  learning_rate: 0.001
+  batch_size: 16
+  max_epochs: 50
+  num_workers: 4
+  deterministic: true
+
+evaluation:
+  spatial_block_km: 50
+  temporal_test_years: [2023, 2024, 2025]
+  calibration_method: temperature_scaling
+  bootstrap_replicates: 1000
+
+tracking:
+  backend: mlflow
+  uri: ${oc.env:MLFLOW_TRACKING_URI,}
+  experiment_name: afriflood-research
+

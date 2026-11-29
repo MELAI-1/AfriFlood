@@ -1,0 +1,63 @@
+# AfriFlood-Synth main experiment: baselines vs AfriFlood-Net under three
+# protocols, nominal and rainfall-outage scenarios, scored on observed AND
+# oracle labels. Results validate the protocol/pipeline, not real-world skill.
+name: synth_main
+
+data:
+  source: synthetic
+  n_days: 730
+  size: 48
+  seed: 2026
+  hydrology: routed        # v2 generator (D8 routing); 'local' = v1
+
+split_seed: 0
+seeds: [0, 1, 2]
+
+protocols:
+  - name: temporal            # same regions, future period
+    protocol: temporal
+    test_regions: [cameroon_like]   # excluded entirely here (kept for LRO)
+  - name: lro_cameroon        # leave-region-out transfer to the data-poor region
+    protocol: lro
+    test_regions: [cameroon_like]
+  - name: spatial_blocks      # held-out spatial blocks with buffer, future period
+    protocol: spatial
+    test_regions: [cameroon_like]
+    stress: false
+
+scenarios:
+  - {name: nominal, rain_missing: 0.0}
+  - {name: rain_outage_50, rain_missing: 0.5}
+
+methods:
+  - {name: climatology, kind: climatology}
+  - {name: persistence, kind: persistence}
+  - {name: logistic, kind: logistic, max_samples: 200000}
+  - {name: gbdt, kind: gbdt, max_samples: 300000}
+  - {name: afrifloodnet, kind: afrifloodnet, label_policy: observed}
+  - {name: afrifloodnet_naive, kind: afrifloodnet, label_policy: naive}
+  # ablations (tables only)
+  - {name: afrifloodnet_oracle, kind: afrifloodnet, label_policy: oracle}
+  - {name: afrifloodnet_no_hazard, kind: afrifloodnet, model: {hazard_head: false}}
+  - {name: afrifloodnet_no_gating, kind: afrifloodnet, model: {gating: false, modality_dropout: 0.0}}
+  - {name: afrifloodnet_with_season, kind: afrifloodnet, model: {drop_groups: []}}
+  - {name: afrifloodnet_v1_arch, kind: afrifloodnet, model: {norm: group, drop_groups: []}}
+
+train:
+  epochs: 10
+  batch_size: 8
+  lr: 0.002
+  patience: 3
+  num_threads: 8
+
+eval:
+  n_boot: 200
+  max_boot_samples: 300000
+
+# --quick: smoke test of the full pipeline in a few minutes
+quick:
+  name: synth_quick
+  data: {n_days: 400, size: 32}
+  seeds: [0]
+  train: {epochs: 2}
+  eval: {n_boot: 20, max_boot_samples: 50000}

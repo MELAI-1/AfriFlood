@@ -1,0 +1,10 @@
+stages:
+  validate_source_manifest:
+    cmd: python -m afriflood.data.manifest --manifest configs/data/sources.yaml --output data/processed/source-manifest-report.json
+    deps:
+      - configs/data/sources.yaml
+      - src/afriflood/data/manifest.py
+    outs:
+      - data/processed/source-manifest-report.json:
+          cache: false
+
