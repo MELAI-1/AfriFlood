@@ -23,6 +23,7 @@ CONFIG=${CONFIG:-$CODE_DIR/configs/experiments/synth_main.yaml}
 
 module load StdEnv/2023 python/3.11
 source "$VENV/bin/activate"
+export PYTHONUNBUFFERED=1  # live logs in the .out file
 
 PROTOCOLS=(temporal lro_cameroon spatial_blocks)
 SEEDS=(0 1 2)

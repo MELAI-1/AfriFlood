@@ -23,4 +23,4 @@ source "$VENV/bin/activate"
 nvidia-smi --query-gpu=name,memory.total --format=csv || true
 
 cd "$WORK"
-python "$CODE_DIR/scripts/run_h3.py"
+python -u "$CODE_DIR/scripts/run_h3.py"
