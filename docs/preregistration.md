@@ -139,3 +139,11 @@ negative results, with the commit hashes of code and configuration.
       H3. Its R increased with rain (0.76 → 0.93), the opposite direction to
       the prediction.
     - The full run is executed as registered regardless.
+- **D3 (2026-11-29, after all registered tests were scored):** the
+  repository history was rewritten. Commit-message trailers were removed and
+  local-only paths were dropped. File contents and commit dates are unchanged.
+  - Commit hashes changed: the registration commit `1bdcc27` is now `7a6aea5`;
+    the H3 registration `868edd2` is now `93df4b9`.
+  - The original history is kept as an offline git bundle.
+  - For independent timestamping before submission, deposit this file on OSF
+    or Zenodo.

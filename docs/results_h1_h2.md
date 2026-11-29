@@ -1,7 +1,7 @@
 # Outcomes of pre-registered H1 and H2 (AfriFlood-Synth, full run)
 
 Scored 2026-11-29 against `docs/preregistration.md` (registration commit
-`1bdcc27`), with the decision rule exactly as registered: for "A > B", the mean
+`7a6aea5`), with the decision rule exactly as registered: for "A > B", the mean
 over seeds 0–2 of the paired difference must be > 0 **and** the difference must
 have the same sign in all three seeds.
 

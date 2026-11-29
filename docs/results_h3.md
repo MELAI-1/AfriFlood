@@ -1,7 +1,7 @@
 # Outcome of pre-registered H3 (real data, Bénoué)
 
 Scored 2026-11-29 against `docs/preregistration.md`: H3 plus the D2 rules and
-disclosure, registered in commit `868edd2` before the run.
+disclosure, registered in commit `93df4b9` before the run.
 - **Run:** Narval job 11023501 (A100 MIG slice), COMPLETED in 34 min.
 - **Settings:** code and settings exactly as committed.
 - **Evaluation set:** wet-season test issue days 2023–2025, 5,278,627 (cell,
