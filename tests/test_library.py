@@ -100,7 +100,9 @@ def test_d4_augment_keeps_drainage_graph_consistent(cube) -> None:
     rec = torch.from_numpy(cube.receiver[:1].astype(np.int64))
     elev = torch.from_numpy(cube.static[:1, :1])  # (1,1,H,W)
     for seed in range(8):
-        out = d4_augment({"x": elev, "receiver": rec}, torch.Generator().manual_seed(seed))
+        out = d4_augment(
+            {"x": elev, "receiver": rec}, torch.Generator().manual_seed(seed)
+        )
         e = out["x"].reshape(-1)
         r = out["receiver"][0]
         ok = r >= 0

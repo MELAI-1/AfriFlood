@@ -76,7 +76,10 @@ def compare_sensors(
         lab[s] = {"flood": f, "obs": o, "day": days, "month": months, "false_alarm": fa}
         rel[s] = ~np.isin(months, bad)
         lab[s]["unreliable_months"] = bad
-    out: dict = {"wet_months": list(WET_MONTHS), "unreliable_months": {s: lab[s]["unreliable_months"] for s in SENSORS}}
+    out: dict = {
+        "wet_months": list(WET_MONTHS),
+        "unreliable_months": {s: lab[s]["unreliable_months"] for s in SENSORS},
+    }
     out["false_alarm_by_month"] = {
         s: lab[s]["false_alarm"].round(5).tolist() for s in SENSORS
     }

@@ -204,10 +204,16 @@ def _read_rows(csv_path: Path) -> list[dict]:
     rows = []
     with csv_path.open() as f:
         for r in csv.DictReader(f):
-            rows.append({
-                k: (v if k in text_cols else int(float(v)) if k in int_cols else float(v))
-                for k, v in r.items()
-            })
+            rows.append(
+                {
+                    k: (
+                        v
+                        if k in text_cols
+                        else int(float(v)) if k in int_cols else float(v)
+                    )
+                    for k, v in r.items()
+                }
+            )
     return rows
 
 

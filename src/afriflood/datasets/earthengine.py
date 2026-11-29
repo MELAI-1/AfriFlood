@@ -23,7 +23,7 @@ from __future__ import annotations
 
 import time
 from dataclasses import asdict, dataclass
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 
 import numpy as np
 
@@ -75,11 +75,15 @@ REGIONS = {
     # Pan-African panel: river floodplains across the continent's flood regimes,
     # every box 1.4 deg (E-W) x 1.2 deg (N-S) at 0.01 deg, centred on the floodplain.
     # Sudanian
-    "benoue": Grid(12.8, 8.8, 14.2, 10.0),  # Benue at Garoua / below Lagdo dam, Cameroon
+    "benoue": Grid(
+        12.8, 8.8, 14.2, 10.0
+    ),  # Benue at Garoua / below Lagdo dam, Cameroon
     "logone": Grid(14.0, 11.0, 15.4, 12.2),  # Logone floodplain (Yaérés), Cameroon-Chad
     # Sahelian
     "niger_niamey": Grid(1.4, 12.9, 2.8, 14.1),  # Middle Niger at Niamey, Niger
-    "inner_niger_delta": Grid(-5.0, 14.0, -3.6, 15.2),  # Inner Niger Delta at Mopti, Mali
+    "inner_niger_delta": Grid(
+        -5.0, 14.0, -3.6, 15.2
+    ),  # Inner Niger Delta at Mopti, Mali
     # Nilotic wetland
     "sudd": Grid(30.4, 6.4, 31.8, 7.6),  # White Nile Sudd, South Sudan
     # Equatorial (bimodal, persistent cloud)
@@ -88,7 +92,9 @@ REGIONS = {
     "tana": Grid(39.4, -2.6, 40.8, -1.4),  # Lower Tana floodplain, Kenya
     "shabelle": Grid(44.6, 4.0, 46.0, 5.2),  # Shabelle at Beledweyne, Somalia
     # Southern African (austral summer rains)
-    "shire": Grid(34.6, -17.6, 36.0, -16.4),  # Lower Shire / Zambezi confluence, Malawi-Mozambique
+    "shire": Grid(
+        34.6, -17.6, 36.0, -16.4
+    ),  # Lower Shire / Zambezi confluence, Malawi-Mozambique
     "okavango": Grid(22.2, -20.0, 23.6, -18.8),  # Okavango Delta, Botswana
 }
 
@@ -105,7 +111,6 @@ def fetch(image, grid: Grid, retries: int = 4, max_bands: int = 96) -> np.ndarra
     Large band stacks are split into several requests with short band names (the
     NumPy response header grows with the number and length of band names).
     """
-    ee = _ee()
     n = image.bandNames().size().getInfo()
     parts = []
     for i in range(0, n, max_bands):
@@ -125,7 +130,14 @@ def _fetch_one(image, grid: Grid, retries: int) -> np.ndarray:
             "dimensions": {"width": W, "height": H},
             "affineTransform": dict(
                 zip(
-                    ["scaleX", "shearX", "translateX", "shearY", "scaleY", "translateY"],
+                    [
+                        "scaleX",
+                        "shearX",
+                        "translateX",
+                        "shearY",
+                        "scaleY",
+                        "translateY",
+                    ],
                     grid.transform,
                     strict=True,
                 )
@@ -151,9 +163,11 @@ def _fetch_one(image, grid: Grid, retries: int) -> np.ndarray:
 
 def _fraction(mask_image, grid: Grid, max_pixels: int = 65535):
     """Area fraction of a native-resolution 0/1 image within each grid cell."""
-    return mask_image.unmask(0).reduceResolution(
-        ee_reducer_mean(), maxPixels=max_pixels
-    ).reproject(grid.projection())
+    return (
+        mask_image.unmask(0)
+        .reduceResolution(ee_reducer_mean(), maxPixels=max_pixels)
+        .reproject(grid.projection())
+    )
 
 
 def ee_reducer_mean():
@@ -186,8 +200,14 @@ def static_layers(grid: Grid) -> dict[str, np.ndarray]:
         _fraction(wc.eq(50), grid, 65535).rename("built_up"),
     )
     arr = fetch(stack, grid)
-    names = ["elevation", "cond_dem_min", "flow_acc_max", "permanent_water",
-             "water_occurrence", "built_up"]
+    names = [
+        "elevation",
+        "cond_dem_min",
+        "flow_acc_max",
+        "permanent_water",
+        "water_occurrence",
+        "built_up",
+    ]
     return dict(zip(names, arr, strict=True))
 
 
@@ -195,16 +215,19 @@ def static_layers(grid: Grid) -> dict[str, np.ndarray]:
 def chirps_daily(grid: Grid, start: str, end: str) -> tuple[np.ndarray, list[str]]:
     """Daily CHIRPS rainfall (mm/day) for [start, end), as ``(days, H, W)``."""
     ee = _ee()
-    col = ee.ImageCollection(ASSETS["chirps"]).filterDate(start, end).select("precipitation")
+    col = (
+        ee.ImageCollection(ASSETS["chirps"])
+        .filterDate(start, end)
+        .select("precipitation")
+    )
     dates = col.aggregate_array("system:time_start").getInfo()
     arr = fetch(col.toBands(), grid)
-    days = [datetime.fromtimestamp(t / 1000, timezone.utc).date().isoformat() for t in dates]
+    days = [datetime.fromtimestamp(t / 1000, UTC).date().isoformat() for t in dates]
     return arr, days
 
 
 # ----------------------------------------------------------------------------- labels
 def _s1_water(img):
-    ee = _ee()
     vv = img.select("VV").focalMedian(30, "circle", "meters")
     valid = vv.mask().And(img.select("angle").gt(30))
     water = vv.lt(-18).And(valid)
@@ -274,7 +297,7 @@ def metadata(grid: Grid, **extra) -> dict:
     return {
         "grid": asdict(grid),
         "assets": ASSETS,
-        "retrieved_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "retrieved_utc": datetime.now(UTC).isoformat(timespec="seconds"),
         "retrieved_date": date.today().isoformat(),
         **extra,
     }

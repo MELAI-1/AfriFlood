@@ -2,8 +2,8 @@
 
 import numpy as np
 
-from afriflood.experiments.h3 import keep_channels, ratio_stats
 from afriflood.datasets.cube import channel_slices
+from afriflood.experiments.h3 import keep_channels, ratio_stats
 
 
 def test_ratio_detects_rain_dependent_deficit():

@@ -83,7 +83,11 @@ def get_cube(cfg: dict, log) -> FloodCube:
     dcfg = cfg["data"]
     if dcfg.get("source", "synthetic") != "synthetic":
         return FloodCube.load(dcfg["path"])
-    params = {k: dcfg[k] for k in ("n_days", "size", "seed", "hydrology", "terrain_replicates") if k in dcfg}
+    params = {
+        k: dcfg[k]
+        for k in ("n_days", "size", "seed", "hydrology", "terrain_replicates")
+        if k in dcfg
+    }
     key = hashlib.sha1(json.dumps(params, sort_keys=True).encode()).hexdigest()[:10]
     cache = ROOT / "data" / "processed" / f"afriflood-synth-{key}.npz"
     if cache.exists():

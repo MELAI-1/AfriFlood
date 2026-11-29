@@ -46,8 +46,9 @@ def load_bias() -> dict[str, dict]:
 
 
 def miss(res: dict, stratum: str, window: str = "+-1d") -> dict:
-    return next(r for r in res["optical_miss_of_s1_floods"][window]
-                if r["stratum"] == stratum)
+    return next(
+        r for r in res["optical_miss_of_s1_floods"][window] if r["stratum"] == stratum
+    )
 
 
 # ----------------------------------------------------------------------------- fig 1
@@ -68,6 +69,7 @@ def fig_concept(bias: dict) -> Scene:
         x = 545 + i * 28
         sc.line([(x, 255), (x - 12, 300)], stroke=SERIES[0], stroke_width=2)
     sc.text(440, 262, "heavy rain", size=18, color=INK_2)
+
     # satellites
     def satellite(x, y, label, col):
         sc.rect(x - 14, y - 10, 28, 20, fill=col, stroke=INK, rounded=False)
@@ -85,17 +87,26 @@ def fig_concept(bias: dict) -> Scene:
     sc.text(880, 230, "✓ sees\nthrough", size=20, align="left", color=COLORS["s1"])
     # consequences
     sc.rect(40, 430, 440, 92, stroke=COLORS["s2"])
-    sc.text(60, 442, "optical label: missing\n→ often recorded as 'no flood'",
-            size=20, color=INK)
+    sc.text(
+        60,
+        442,
+        "optical label: missing\n→ often recorded as 'no flood'",
+        size=20,
+        color=INK,
+    )
     sc.rect(540, 430, 440, 92, stroke=COLORS["s1"])
     sc.text(560, 442, "radar label: flood", size=20, color=INK)
     if b:
         o2 = {r["rain3"]: r["p_observed"] for r in b["p_observed_vs_rain"]["s2"]}
         o1 = {r["rain3"]: r["p_observed"] for r in b["p_observed_vs_rain"]["s1"]}
-        sc.text(60, 540,
-                f"Bénoué, after ≥20 mm of rain: Sentinel-2 sees {o2['>=20 mm']:.0%} of "
-                f"cells it passes over, Sentinel-1 sees {o1['>=20 mm']:.0%}.",
-                size=18, color=INK_2)
+        sc.text(
+            60,
+            540,
+            f"Bénoué, after ≥20 mm of rain: Sentinel-2 sees {o2['>=20 mm']:.0%} of "
+            f"cells it passes over, Sentinel-1 sees {o1['>=20 mm']:.0%}.",
+            size=18,
+            color=INK_2,
+        )
     sc.shift(first, dy=60)
     return sc
 
@@ -109,10 +120,22 @@ def fig_africa(bias: dict) -> Scene:
     ax = Axis(0, 1, left, right)
     bottom = top + rh * len(rows)
     sc.text(40, 10, "How much flooding does optical imagery miss?", size=30)
-    sc.text(40, 52, "Share of Sentinel-1 flood cell-days with no clear Sentinel-2 view "
-            "within ±1 day, 2015–2025", size=18, color=INK_2)
-    x_axis(sc, ax, bottom + 10, [0, 0.25, 0.5, 0.75, 1.0],
-           label="unobserved by Sentinel-2", grid_to=top - 10)
+    sc.text(
+        40,
+        52,
+        "Share of Sentinel-1 flood cell-days with no clear Sentinel-2 view "
+        "within ±1 day, 2015–2025",
+        size=18,
+        color=INK_2,
+    )
+    x_axis(
+        sc,
+        ax,
+        bottom + 10,
+        [0, 0.25, 0.5, 0.75, 1.0],
+        label="unobserved by Sentinel-2",
+        grid_to=top - 10,
+    )
     for i, k in enumerate(rows):
         y = top + i * rh + rh / 2
         name, regime = BASINS[k]
@@ -123,10 +146,15 @@ def fig_africa(bias: dict) -> Scene:
         sc.line([(ax(dry), y), (ax(wet), y)], stroke=MUTED, stroke_width=2, roughness=0)
         marker(sc, ax(dry), y, SERIES[2], "circle")
         marker(sc, ax(wet), y, SERIES[1], "diamond")
-    legend(sc, right + 160, top, [
-        ("previous 3 days < 1 mm rain", SERIES[2], "circle"),
-        ("previous 3 days ≥ 20 mm rain", SERIES[1], "diamond"),
-    ])
+    legend(
+        sc,
+        right + 160,
+        top,
+        [
+            ("previous 3 days < 1 mm rain", SERIES[2], "circle"),
+            ("previous 3 days ≥ 20 mm rain", SERIES[1], "diamond"),
+        ],
+    )
     return sc
 
 
@@ -135,11 +163,31 @@ def fig_pipeline() -> Scene:
     sc = Scene(seed=3)
     sc.text(40, 10, "AfriFlood: three states kept apart", size=30)
     boxes = [
-        (40, 90, "Earth Engine\nCHIRPS rain · S1 radar · S2 optical\nDEM · HydroSHEDS · GSW"),
-        (40, 260, "AfriFlood-Synth\nrouted hydrology, MNAR clouds,\nknown latent floods"),
-        (420, 160, "FloodCube\nflood (latent)  ·  obs_mask (sensor)\nrain_mask (input)  ·  drainage graph"),
-        (820, 90, "Models\nlogistic · GBDT\nAfriFlood-Net (gated, routed,\nhazard head)"),
-        (820, 260, "Evaluation\nobserved vs oracle labels\ntemporal · spatial · leave-region-out"),
+        (
+            40,
+            90,
+            "Earth Engine\nCHIRPS rain · S1 radar · S2 optical\nDEM · HydroSHEDS · GSW",
+        ),
+        (
+            40,
+            260,
+            "AfriFlood-Synth\nrouted hydrology, MNAR clouds,\nknown latent floods",
+        ),
+        (
+            420,
+            160,
+            "FloodCube\nflood (latent)  ·  obs_mask (sensor)\nrain_mask (input)  ·  drainage graph",
+        ),
+        (
+            820,
+            90,
+            "Models\nlogistic · GBDT\nAfriFlood-Net (gated, routed,\nhazard head)",
+        ),
+        (
+            820,
+            260,
+            "Evaluation\nobserved vs oracle labels\ntemporal · spatial · leave-region-out",
+        ),
     ]
     for x, y, t in boxes:
         sc.rect(x, y, 330, 120, stroke=INK)
@@ -159,29 +207,53 @@ def fig_synthetic(path: Path = Path("runs/narval_report/metrics.csv")) -> Scene 
     acc: dict = defaultdict(list)
     with path.open() as f:
         for r in csv.DictReader(f):
-            if r["scenario"] == "nominal" and r["horizon"] == "3" and r["target"] == "oracle":
+            if (
+                r["scenario"] == "nominal"
+                and r["horizon"] == "3"
+                and r["target"] == "oracle"
+            ):
                 acc[(r["protocol"], r["method"])].append(float(r["pr_auc"]))
     mean = {k: sum(v) / len(v) for k, v in acc.items()}
-    methods = [("persistence", "Persistence"), ("gbdt", "Gradient boosting"),
-               ("logistic", "Logistic regression"),
-               ("afrifloodnet_naive", "AfriFlood-Net, naive labels"),
-               ("afrifloodnet", "AfriFlood-Net")]
-    protos = [("temporal", "temporal", "circle", SERIES[0]),
-              ("spatial_blocks", "spatial blocks", "square", SERIES[3]),
-              ("lro_cameroon", "leave-region-out", "diamond", SERIES[1])]
+    methods = [
+        ("persistence", "Persistence"),
+        ("gbdt", "Gradient boosting"),
+        ("logistic", "Logistic regression"),
+        ("afrifloodnet_naive", "AfriFlood-Net, naive labels"),
+        ("afrifloodnet", "AfriFlood-Net"),
+    ]
+    protos = [
+        ("temporal", "temporal", "circle", SERIES[0]),
+        ("spatial_blocks", "spatial blocks", "square", SERIES[3]),
+        ("lro_cameroon", "leave-region-out", "diamond", SERIES[1]),
+    ]
     sc = Scene(seed=4)
     left, right, top, rh = 330, 860, 110, 52
     ax = Axis(0, 0.6, left, right)
     bottom = top + rh * len(methods)
     sc.text(40, 10, "AfriFlood-Synth: skill against the true floods", size=30)
-    sc.text(40, 52, "PR-AUC at 3 days, oracle labels, mean of 3 seeds", size=18,
-            color=INK_2)
-    x_axis(sc, ax, bottom + 10, [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6], fmt="{:.1f}",
-           label="PR-AUC", grid_to=top - 10)
+    sc.text(
+        40, 52, "PR-AUC at 3 days, oracle labels, mean of 3 seeds", size=18, color=INK_2
+    )
+    x_axis(
+        sc,
+        ax,
+        bottom + 10,
+        [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6],
+        fmt="{:.1f}",
+        label="PR-AUC",
+        grid_to=top - 10,
+    )
     for i, (m, lab) in enumerate(methods):
         y = top + i * rh + rh / 2
-        sc.text(left - 20, y - 12, lab, size=16, align="right", font=2,
-                color=INK if m == "afrifloodnet" else INK_2)
+        sc.text(
+            left - 20,
+            y - 12,
+            lab,
+            size=16,
+            align="right",
+            font=2,
+            color=INK if m == "afrifloodnet" else INK_2,
+        )
         for p, _, mk, col in protos:
             if (p, m) in mean:
                 marker(sc, ax(mean[(p, m)]), y, col, mk)

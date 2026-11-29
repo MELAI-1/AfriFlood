@@ -156,17 +156,23 @@ class AfriFloodNet(nn.Module):
         out = MAX_LEAD if hazard_head else len(HORIZONS)
         self.local_skip = local_skip
         self.routing = (
-            nn.ModuleDict({
-                "pre": nn.Conv2d(hidden, routing_channels, 1),
-                "route": RiverRouting(routing_channels, routing_steps),
-                "post": nn.Conv2d(2 * routing_channels, hidden, 1),
-            })
+            nn.ModuleDict(
+                {
+                    "pre": nn.Conv2d(hidden, routing_channels, 1),
+                    "route": RiverRouting(routing_channels, routing_steps),
+                    "post": nn.Conv2d(2 * routing_channels, hidden, 1),
+                }
+            )
             if routing
             else None
         )
         # Local (pixel-wise) path straight to the head: keeps pixel physics from
         # being overridden by memorised regional terrain context.
-        self.local = nn.Sequential(nn.Conv2d(hidden, hidden, 1), nn.GELU()) if local_skip else None
+        self.local = (
+            nn.Sequential(nn.Conv2d(hidden, hidden, 1), nn.GELU())
+            if local_skip
+            else None
+        )
         self.head = nn.Conv2d(hidden * (2 if local_skip else 1), out, 1)
         # Start from a sensible prior instead of hazard 0.5/day (P(7d) ~ 0.99).
         p0 = prior_daily_rate if hazard_head else min(0.5, prior_daily_rate * 3)

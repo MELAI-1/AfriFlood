@@ -213,5 +213,7 @@ class FloodTileDataset(Dataset):
         item["region"] = torch.tensor(region)
         item["day"] = torch.tensor(day)
         if self.cube.receiver is not None:
-            item["receiver"] = torch.from_numpy(self.cube.receiver[region].astype(np.int64))
+            item["receiver"] = torch.from_numpy(
+                self.cube.receiver[region].astype(np.int64)
+            )
         return item

@@ -165,20 +165,32 @@ class Axis:
         return self.a + (v - self.lo) / (self.hi - self.lo) * (self.b - self.a)
 
 
-def x_axis(sc: Scene, ax: Axis, y: float, ticks, fmt="{:.0%}", label: str = "",
-           grid_to: float | None = None) -> None:
+def x_axis(
+    sc: Scene,
+    ax: Axis,
+    y: float,
+    ticks,
+    fmt="{:.0%}",
+    label: str = "",
+    grid_to: float | None = None,
+) -> None:
     """Horizontal axis with ticks; optional light vertical grid up to ``grid_to``."""
     sc.line([(ax.a, y), (ax.b, y)], stroke=MUTED, stroke_width=1, roughness=0)
     for t in ticks:
         x = ax(t)
         if grid_to is not None:
-            sc.line([(x, grid_to), (x, y)], stroke="#e1e0d9", stroke_width=1,
-                    roughness=0, stroke_style="dashed")
-        sc.text(x, y + 8, fmt.format(t), size=14, align="center", font=NORMAL,
-                color=INK_2)
+            sc.line(
+                [(x, grid_to), (x, y)],
+                stroke="#e1e0d9",
+                stroke_width=1,
+                roughness=0,
+                stroke_style="dashed",
+            )
+        sc.text(
+            x, y + 8, fmt.format(t), size=14, align="center", font=NORMAL, color=INK_2
+        )
     if label:
-        sc.text((ax.a + ax.b) / 2, y + 32, label, size=18, align="center",
-                color=INK_2)
+        sc.text((ax.a + ax.b) / 2, y + 32, label, size=18, align="center", color=INK_2)
 
 
 def legend(sc: Scene, x: float, y: float, items: list[tuple[str, str, str]]) -> None:
@@ -189,10 +201,10 @@ def legend(sc: Scene, x: float, y: float, items: list[tuple[str, str, str]]) -> 
         sc.text(x + 24, cy, lab, size=16, color=INK_2)
 
 
-def marker(sc: Scene, cx: float, cy: float, color: str, kind: str = "circle",
-           r: float = 7) -> None:
-    kw = dict(stroke=color, fill=color, fill_style="solid", roughness=0,
-              stroke_width=1)
+def marker(
+    sc: Scene, cx: float, cy: float, color: str, kind: str = "circle", r: float = 7
+) -> None:
+    kw = dict(stroke=color, fill=color, fill_style="solid", roughness=0, stroke_width=1)
     if kind == "circle":
         sc.ellipse(cx, cy, r, **kw)
     elif kind == "diamond":

@@ -191,16 +191,26 @@ def run_h3(
     y = np.concatenate([e["y"] for e in ev])
     stratum = np.concatenate([e["stratum"] for e in ev])
     week = np.concatenate([np.full(e["y"].size, e["week"]) for e in ev])
-    log(f"eval: {len(ev)} wet-season test days, {y.size} S1-observed cell-windows, "
-        f"S1 flood rate {y.mean():.4f}")
-    train_cfg = {"epochs": 10, "batch_size": 8, "lr": 2e-3, "patience": 3,
-                 "num_threads": 12, **(train_cfg or {})}
+    log(
+        f"eval: {len(ev)} wet-season test days, {y.size} S1-observed cell-windows, "
+        f"S1 flood rate {y.mean():.4f}"
+    )
+    train_cfg = {
+        "epochs": 10,
+        "batch_size": 8,
+        "lr": 2e-3,
+        "patience": 3,
+        "num_threads": 12,
+        **(train_cfg or {}),
+    }
 
     results = {"n_eval": int(y.size), "s1_rate_by_stratum": {}, "methods": {}}
     for i, lab in enumerate(RAIN_LABELS):
         k = stratum == i
-        results["s1_rate_by_stratum"][lab] = {"n": int(k.sum()),
-                                              "rate": float(y[k].mean()) if k.any() else None}
+        results["s1_rate_by_stratum"][lab] = {
+            "n": int(k.sum()),
+            "rate": float(y[k].mean()) if k.any() else None,
+        }
     for method in methods:
         preds = {}
         for s in ("s1", "s2"):
@@ -210,18 +220,23 @@ def run_h3(
                 seed: np.concatenate([f(e["day"])[H7][e["mask"]] for e in ev])
                 for seed, f in fitted.items()
             }
-        np.savez_compressed(out / f"preds_{method}.npz",
-                            **{f"{s}_{k}": v for s in preds for k, v in preds[s].items()})
+        np.savez_compressed(
+            out / f"preds_{method}.npz",
+            **{f"{s}_{k}": v for s in preds for k, v in preds[s].items()},
+        )
         res = {}
         members = list(preds["s1"])
         variants = {"ensemble": members} | (
-            {f"seed{k}": [k] for k in members} if len(members) > 1 else {})
+            {f"seed{k}": [k] for k in members} if len(members) > 1 else {}
+        )
         for name, ks in variants.items():
             p1 = np.mean([preds["s1"][k] for k in ks], 0)
             p2 = np.mean([preds["s2"][k] for k in ks], 0)
             r = ratio_stats(p1, p2, stratum, week, n_boot, seed=0)
-            r["pr_auc_vs_s1"] = {"s1_trained": metrics.average_precision(p1, y),
-                                 "s2_trained": metrics.average_precision(p2, y)}
+            r["pr_auc_vs_s1"] = {
+                "s1_trained": metrics.average_precision(p1, y),
+                "s2_trained": metrics.average_precision(p2, y),
+            }
             res[name] = r
         results["methods"][method] = res
         log(json.dumps({method: res["ensemble"]}, indent=1))
@@ -231,35 +246,55 @@ def run_h3(
 
 
 def markdown(res: dict) -> str:
-    L = ["# H3 — S2- vs S1-trained models on the Bénoué (real data)", "",
-         f"Wet-season (Jun–Oct) test issue days 2023–2025, {res['n_eval']:,} "
-         "S1-observed (cell, 7-day window) pairs. R = mean P_S2 / mean P_S1 "
-         "(7-day probability).", "",
-         "| 3-day CHIRPS | n | S1 flood rate |", "|---|---|---|"]
+    L = [
+        "# H3 — S2- vs S1-trained models on the Bénoué (real data)",
+        "",
+        f"Wet-season (Jun–Oct) test issue days 2023–2025, {res['n_eval']:,} "
+        "S1-observed (cell, 7-day window) pairs. R = mean P_S2 / mean P_S1 "
+        "(7-day probability).",
+        "",
+        "| 3-day CHIRPS | n | S1 flood rate |",
+        "|---|---|---|",
+    ]
     for lab, v in res["s1_rate_by_stratum"].items():
         rate = "—" if v["rate"] is None else f"{v['rate']:.4f}"
         L.append(f"| {lab} | {v['n']:,} | {rate} |")
     for m, r in res["methods"].items():
         e = r["ensemble"]
-        L += ["", f"## {m}" + (" (mean of seeds)" if len(r) > 1 else ""), "",
-              "| 3-day CHIRPS | mean P (S1-trained) | mean P (S2-trained) | R [95% CI] |",
-              "|---|---|---|---|"]
+        L += [
+            "",
+            f"## {m}" + (" (mean of seeds)" if len(r) > 1 else ""),
+            "",
+            "| 3-day CHIRPS | mean P (S1-trained) | mean P (S2-trained) | R [95% CI] |",
+            "|---|---|---|---|",
+        ]
         for lab, v in e["R"].items():
-            L.append(f"| {lab} | {v['mean_p_s1']:.4f} | {v['mean_p_s2']:.4f} | "
-                     f"{v['R']:.3f} [{v['lo']:.3f}, {v['hi']:.3f}] |")
+            L.append(
+                f"| {lab} | {v['mean_p_s1']:.4f} | {v['mean_p_s2']:.4f} | "
+                f"{v['R']:.3f} [{v['lo']:.3f}, {v['hi']:.3f}] |"
+            )
         lo, hi = e["diff_ci"]
-        L += ["", f"R(>=20 mm) − R(<1 mm) = **{e['diff_heavy_minus_dry']:+.3f}** "
-              f"[95% CI {lo:+.3f}, {hi:+.3f}], {e['n_weeks']} week blocks → "
-              f"**{'supported' if e['supported'] else 'not supported'}**.",
-              "", f"PR-AUC vs S1 labels: S1-trained {e['pr_auc_vs_s1']['s1_trained']:.3f}, "
-              f"S2-trained {e['pr_auc_vs_s1']['s2_trained']:.3f}."]
+        L += [
+            "",
+            f"R(>=20 mm) − R(<1 mm) = **{e['diff_heavy_minus_dry']:+.3f}** "
+            f"[95% CI {lo:+.3f}, {hi:+.3f}], {e['n_weeks']} week blocks → "
+            f"**{'supported' if e['supported'] else 'not supported'}**.",
+            "",
+            f"PR-AUC vs S1 labels: S1-trained {e['pr_auc_vs_s1']['s1_trained']:.3f}, "
+            f"S2-trained {e['pr_auc_vs_s1']['s2_trained']:.3f}.",
+        ]
         seeds = [k for k in r if k != "ensemble"]
         if seeds:
-            L += ["", "| seed | R(<1) | R(>=20) | diff [95% CI] | supported |",
-                  "|---|---|---|---|---|"]
+            L += [
+                "",
+                "| seed | R(<1) | R(>=20) | diff [95% CI] | supported |",
+                "|---|---|---|---|---|",
+            ]
             for k in seeds:
                 v = r[k]
-                L.append(f"| {k} | {v['R']['<1 mm']['R']:.3f} | {v['R']['>=20 mm']['R']:.3f} | "
-                         f"{v['diff_heavy_minus_dry']:+.3f} [{v['diff_ci'][0]:+.3f}, "
-                         f"{v['diff_ci'][1]:+.3f}] | {v['supported']} |")
+                L.append(
+                    f"| {k} | {v['R']['<1 mm']['R']:.3f} | {v['R']['>=20 mm']['R']:.3f} | "
+                    f"{v['diff_heavy_minus_dry']:+.3f} [{v['diff_ci'][0]:+.3f}, "
+                    f"{v['diff_ci'][1]:+.3f}] | {v['supported']} |"
+                )
     return "\n".join(L) + "\n"

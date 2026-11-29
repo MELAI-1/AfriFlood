@@ -149,7 +149,9 @@ def generate_region(
         arch, rain, elev, wetness, impervious, rng
     )
     receiver, _ = d8_routing(elev)
-    receiver = np.where(receiver == np.arange(size * size), -1, receiver).astype(np.int32)
+    receiver = np.where(receiver == np.arange(size * size), -1, receiver).astype(
+        np.int32
+    )
 
     # --- label observations (MNAR: clouds come with rain) -----------------------
     pass_day = (
@@ -345,10 +347,16 @@ def make_synthetic_cube(
         reps = 1 if arch.name in held_out else terrain_replicates
         for k in range(reps):
             rng = np.random.default_rng([seed, i, k] if k else [seed, i])
-            a = replace(arch, flood_threshold=arch.flood_threshold * flood_threshold_scale)
+            a = replace(
+                arch, flood_threshold=arch.flood_threshold * flood_threshold_scale
+            )
             parts.append(generate_region(a, n_days, size, rng, hydrology=hydrology))
             names.append(arch.name if k == 0 else f"{arch.name}_r{k}")
-    stack = {k: np.stack([p[k] for p in parts]) for k in parts[0] if k not in ("p_flood", "receiver")}
+    stack = {
+        k: np.stack([p[k] for p in parts])
+        for k in parts[0]
+        if k not in ("p_flood", "receiver")
+    }
     return FloodCube(
         region_names=names,
         has_oracle=True,
