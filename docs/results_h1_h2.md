@@ -54,9 +54,10 @@ that availability gating protects against rainfall outages here.
   0.37–0.44; the observation-aware model stays in 0.43–0.45. The stabilising
   effect suggested by this is a post-hoc observation. A test with more seeds
   would need its own registration.
-- **Spatial blocks.** In `spatial_blocks` (same regions, held-out pixels),
-  `afrifloodnet_v1_arch` scores slightly higher than the new default (oracle
-  PR-AUC@3d 0.489 vs 0.451). The transfer fix trades a little in-domain skill
-  for cross-region robustness on this protocol. On `temporal` it does not
-  (see `runs/tx_confirm_temporal`).
+- **Spatial blocks (corrected 2026-11-29).** An earlier version of this note
+  said `afrifloodnet_v1_arch` beat the new default on `spatial_blocks` (0.489
+  vs 0.451). That came from a partial merge covering only one seed. With all
+  3 seeds (`runs/narval_report`), the new default is ahead: oracle PR-AUC@3d
+  0.500 vs 0.453. It is also ahead on `temporal` (0.535 vs 0.487) and on
+  `lro_cameroon` (0.439 vs 0.365).
 - **H3** (real Bénoué data) has not been scored yet.
