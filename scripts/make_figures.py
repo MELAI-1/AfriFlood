@@ -113,18 +113,23 @@ def fig_concept(bias: dict) -> Scene:
 
 # ----------------------------------------------------------------------------- fig 2
 def fig_africa(bias: dict) -> Scene:
-    """Dumbbell: share of radar-detected floods that optical imagery never sees."""
+    """Dumbbell: P(Sentinel-2 sees the ground) after dry days vs heavy rain.
+
+    Uses only Sentinel-2 and CHIRPS, so it is valid in every basin, including
+    those where the radar reference fails its screen."""
     sc = Scene(seed=2)
     rows = [k for k in BASINS if k in bias]
     left, right, top, rh = 380, 900, 110, 46
     ax = Axis(0, 1, left, right)
     bottom = top + rh * len(rows)
-    sc.text(40, 10, "How much flooding does optical imagery miss?", size=30)
+    sc.text(
+        40, 10, "Optical satellites lose sight of the ground when it rains", size=30
+    )
     sc.text(
         40,
         52,
-        "Share of Sentinel-1 flood cell-days with no clear Sentinel-2 view "
-        "within ±1 day, 2015–2025",
+        "Share of Sentinel-2 acquisitions on which a cell is observed, "
+        "by CHIRPS rain over the previous 3 days, 2015–2025",
         size=18,
         color=INK_2,
     )
@@ -133,7 +138,7 @@ def fig_africa(bias: dict) -> Scene:
         ax,
         bottom + 10,
         [0, 0.25, 0.5, 0.75, 1.0],
-        label="unobserved by Sentinel-2",
+        label="cell observed by Sentinel-2",
         grid_to=top - 10,
     )
     for i, k in enumerate(rows):
@@ -141,8 +146,8 @@ def fig_africa(bias: dict) -> Scene:
         name, regime = BASINS[k]
         sc.text(left - 20, y - 12, name, size=16, align="right", font=2, color=INK)
         sc.text(right + 20, y - 10, regime, size=14, font=2, color=MUTED)
-        dry = miss(bias[k], "<1 mm")["s2_unobserved"]
-        wet = miss(bias[k], ">=20 mm")["s2_unobserved"]
+        o2 = {r["rain3"]: r["p_observed"] for r in bias[k]["p_observed_vs_rain"]["s2"]}
+        dry, wet = o2["<1 mm"], o2[">=20 mm"]
         sc.line([(ax(dry), y), (ax(wet), y)], stroke=MUTED, stroke_width=2, roughness=0)
         marker(sc, ax(dry), y, SERIES[2], "circle")
         marker(sc, ax(wet), y, SERIES[1], "diamond")

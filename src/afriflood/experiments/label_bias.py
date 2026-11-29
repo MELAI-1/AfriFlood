@@ -49,6 +49,8 @@ def flood_season(raw: dict, n_months: int = 5) -> tuple[int, ...]:
 def _rain3(raw: dict, days: np.ndarray) -> np.ndarray:
     """CHIRPS accumulation over day-2..day at each cell, (len(days), H, W)."""
     r = np.nan_to_num(raw["rain"], nan=0.0)
+    if len(days) == 0:
+        return np.zeros((0, *r.shape[1:]), r.dtype)
     return np.stack([r[max(d - 2, 0) : d + 1].sum(0) for d in days])
 
 
@@ -76,9 +78,14 @@ def compare_sensors(
         lab[s] = {"flood": f, "obs": o, "day": days, "month": months, "false_alarm": fa}
         rel[s] = ~np.isin(months, bad)
         lab[s]["unreliable_months"] = bad
+    s1_ok_season = [m for m in WET_MONTHS if m not in lab["s1"]["unreliable_months"]]
     out: dict = {
         "wet_months": list(WET_MONTHS),
         "unreliable_months": {s: lab[s]["unreliable_months"] for s in SENSORS},
+        # S1 is a usable reference only if >= 3 of the 5 flood-season months pass
+        # the S1-only false-alarm screen (rule fixed before any S2 result was seen)
+        "s1_reliable_flood_season_months": s1_ok_season,
+        "s1_reference_valid": len(s1_ok_season) >= 3,
     }
     out["false_alarm_by_month"] = {
         s: lab[s]["false_alarm"].round(5).tolist() for s in SENSORS

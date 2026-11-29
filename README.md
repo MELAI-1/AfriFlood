@@ -34,19 +34,26 @@ benchmark and a PyTorch library that keep three things apart:
 
 ## Key findings
 
-Bénoué river, northern Cameroon, 2015–2025.
+Ten river floodplains, six African flood regimes, 2015–2025
+([full table](docs/africa_label_bias.md)).
 
-| | |
-|---|---|
-| Sentinel-2 can see the ground, after < 1 mm of rain | **42%** of acquisitions |
-| Sentinel-2 can see the ground, after ≥ 20 mm of rain | **16%** of acquisitions (Sentinel-1: 52%) |
-| Radar-detected flood cell-days Sentinel-2 never sees (±1 day), after ≥ 20 mm of rain | **91%** |
-| Wet-season flood windows a naive "unobserved = dry" pipeline turns into negatives | **73%** |
-| Agreement when both sensors do see a cell | S2 recalls **81%** of S1 floods |
+<p align="center">
+  <img alt="Share of Sentinel-2 acquisitions on which a cell is observed, after dry days vs heavy rain, for ten African basins" src="assets/figures/fig2_africa_label_bias.png" width="820">
+</p>
 
-The bias is in *when* optical labels exist, not in what they say. The same
-measurement is being extended to a **10-basin pan-African panel** (see
-[Basins](#basins)).
+- **Optical satellites lose sight of the ground when it rains, in every basin.**
+  The median share of cells Sentinel-2 observes falls from **42%** after dry days
+  to **17%** after ≥ 20 mm of rain. This measurement needs no flood reference.
+- **Where radar is a trustworthy reference, optical imagery misses most
+  post-storm floods.** Bénoué, Ubangi and Lower Shire pass a physical screen,
+  and there radar and optical agree (80–89%). In these basins, Sentinel-2 never
+  sees **85–91%** of the radar-detected flood cell-days that follow heavy rain.
+  A naive "unobserved = dry" pipeline mislabels **50–73%** of flood-season flood
+  windows.
+- **Radar is not automatically ground truth.** A standard backscatter threshold
+  fails a physical false-alarm screen in 3 of 10 basins, mostly arid ones,
+  where sand looks like water. In 4 more it is not corroborated by optical
+  imagery.
 
 Results of the pre-registered tests are reported as they came out, including
 null and inverted ones:
