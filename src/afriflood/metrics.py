@@ -139,6 +139,7 @@ METRICS: dict[str, Callable[[np.ndarray, np.ndarray], float]] = {
     "bss": brier_skill,
     "log_loss": log_loss,
     "ece": ece,
+    "mean_pred": lambda p, y: float(np.mean(p)),  # vs base_rate: under/over-forecast
 }
 
 
