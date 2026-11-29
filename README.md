@@ -19,7 +19,7 @@
 ---
 
 <p align="center">
-  <img alt="Clouds come with floods: optical satellites are blocked by the storm that causes the flood; radar sees through" src="paper/figures/fig1_concept.png" width="760">
+  <img alt="Clouds come with floods: optical satellites are blocked by the storm that causes the flood; radar sees through" src="assets/figures/fig1_concept.png" width="760">
 </p>
 
 Where river gauges are sparse, satellite flood maps are the labels that flood
@@ -59,8 +59,7 @@ null and inverted ones:
 | H3: optical-label training under-forecasts heavy-rain floods (real data) | not supported, **inverted** |
 
 Details: [preregistration](docs/preregistration.md),
-[H1/H2](docs/results_h1_h2.md), [H3](docs/results_h3.md),
-[paper draft](paper/draft.md).
+[H1/H2](docs/results_h1_h2.md), [H3](docs/results_h3.md).
 
 ## Install
 
@@ -97,7 +96,7 @@ python scripts/build_real_cube.py --region logone                          # Flo
 ## Synthetic benchmark
 
 <p align="center">
-  <img alt="PR-AUC at 3 days against true floods, three protocols" src="paper/figures/fig4_synthetic.png" width="760">
+  <img alt="PR-AUC at 3 days against true floods, three protocols" src="assets/figures/fig4_synthetic.png" width="760">
 </p>
 
 PR-AUC at 3 days against the latent truth, mean of 3 seeds:
@@ -146,7 +145,7 @@ their own observation masks, and a HydroSHEDS drainage graph.
 afriflood-run configs/experiments/synth_main.yaml            # synthetic benchmark (Slurm: cluster/narval/)
 python scripts/build_real_cube.py --region benoue            # real cube + label-bias report
 python scripts/run_h3.py                                     # pre-registered H3 (GPU recommended)
-python scripts/make_figures.py                               # figures → paper/figures/*.excalidraw
+python scripts/make_figures.py                               # Excalidraw figures from run outputs
 python scripts/figure_server.py                              # then open scripts/export_excalidraw.html?f=…
 ```
 
@@ -169,4 +168,4 @@ Sentinel and DEM, JRC Global Surface Water, ESA WorldCover, HydroSHEDS). See
 
 ## Citation
 
-See [`CITATION.cff`](CITATION.cff). A paper is in preparation.
+See [`CITATION.cff`](CITATION.cff).

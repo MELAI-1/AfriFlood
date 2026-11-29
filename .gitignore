@@ -25,3 +25,7 @@ data/processed/*
 *.parquet
 
 runs/
+
+# local only: paper (Overleaf) and editor tooling
+paper/
+.claude/
