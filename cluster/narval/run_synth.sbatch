@@ -26,9 +26,12 @@ source "$VENV/bin/activate"
 export PYTHONUNBUFFERED=1  # live logs in the .out file
 
 PROTOCOLS=(temporal lro_cameroon spatial_blocks)
-SEEDS=(0 1 2)
-P=${PROTOCOLS[$((SLURM_ARRAY_TASK_ID / 3))]}
-S=${SEEDS[$((SLURM_ARRAY_TASK_ID % 3))]}
+# Override the seeds with SEEDS_LIST and size the array to match, e.g. 7 seeds:
+#   sbatch --account=<account> --array=0-20 --export=ALL,SEEDS_LIST="3 4 5 6 7 8 9" ...
+read -ra SEEDS <<< "${SEEDS_LIST:-0 1 2}"
+N=${#SEEDS[@]}
+P=${PROTOCOLS[$((SLURM_ARRAY_TASK_ID / N))]}
+S=${SEEDS[$((SLURM_ARRAY_TASK_ID % N))]}
 
 echo "task $SLURM_ARRAY_TASK_ID: protocol=$P seed=$S on $(hostname)"
 nvidia-smi --query-gpu=name,memory.total --format=csv || true

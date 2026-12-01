@@ -73,7 +73,8 @@ def compare_sensors(
         f, o = sensor_labels(raw, s, hand=hand, **label_kw)
         days = raw["sensors"][s]["day"]
         months = month_of(raw, days)
-        fa = false_alarm_by_month(raw, s, hand=hand)
+        fa_kw = {k: v for k, v in label_kw.items() if k != "hand_max"}
+        fa = false_alarm_by_month(raw, s, hand=hand, **fa_kw)
         bad = [int(m) + 1 for m in np.flatnonzero(fa > max_false_alarm)]
         lab[s] = {"flood": f, "obs": o, "day": days, "month": months, "false_alarm": fa}
         rel[s] = ~np.isin(months, bad)

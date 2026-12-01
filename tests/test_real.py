@@ -97,3 +97,28 @@ def test_compare_sensors_runs(tmp_path):
                 < 1e-9
             )
     assert 0 <= res["window7_wet_season"]["frac_s2_unobserved"] <= 1
+
+
+def test_robustness_sweep_resumes(tmp_path):
+    import subprocess
+    import sys
+
+    raw = tmp_path / "raw" / "toy"
+    raw.mkdir(parents=True)
+    _fake_raw(raw)
+    cmd = [
+        sys.executable,
+        "scripts/robustness_sweep.py",
+        "--basin",
+        "toy",
+        "--raw",
+        str(tmp_path / "raw"),
+        "--out",
+        str(tmp_path / "rob"),
+    ]
+    subprocess.run([*cmd, "--limit", "1"], check=True, capture_output=True)
+    subprocess.run([*cmd, "--limit", "2"], check=True, capture_output=True)
+    rows = [
+        json.loads(x) for x in (tmp_path / "rob/toy.jsonl").read_text().splitlines()
+    ]
+    assert len(rows) == 2 and rows[0]["is_default"]  # paper setting first, no rerun
