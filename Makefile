@@ -58,8 +58,8 @@ narval-check:
 
 # Code only (no data, runs or paper)
 narval-sync: narval-check
-	rsync -av --exclude data --exclude runs --exclude .git --exclude paper \
-	  --exclude .claude --exclude local.mk ./ $(NARVAL):$(REMOTE_CODE)/
+	rsync -av --exclude data --exclude runs --exclude paper --exclude '.*' \
+	  --exclude local.mk --exclude TASKS.md ./ $(NARVAL):$(REMOTE_CODE)/
 
 # Raw Earth Engine extractions (about 15 MB per basin)
 narval-sync-data: narval-check
