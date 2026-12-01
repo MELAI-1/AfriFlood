@@ -26,6 +26,5 @@ data/processed/*
 
 runs/
 
-# local only: paper (Overleaf) and editor tooling
+# local only: paper (Overleaf)
 paper/
-.claude/
