@@ -9,7 +9,7 @@ REMOTE_CODE  = projects/$(ACCOUNT)/$(NARVAL_USER)/AfriFlood
 REMOTE_WORK  = /scratch/$(NARVAL_USER)/afriflood
 BASINS       = benoue logone niger_niamey inner_niger_delta sudd ubangi tana shabelle shire okavango
 
-.PHONY: install test lint format api africa figures paper robustness-summary \
+.PHONY: install test lint format api africa figures videos paper robustness-summary \
         narval-check narval-sync narval-sync-data narval-robustness narval-fetch
 
 install:
@@ -35,6 +35,11 @@ africa:
 	python scripts/africa_summary.py
 
 # Excalidraw scenes from run outputs (export to SVG/PNG: python scripts/figure_server.py)
+# README animations: flood season (from the model) and app tour (needs `afriflood serve`)
+videos:
+	python scripts/make_video.py --basin benoue
+	python scripts/make_ui_tour.py --basin benoue
+
 figures:
 	python scripts/make_figures.py
 

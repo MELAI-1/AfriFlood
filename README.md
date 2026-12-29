@@ -50,6 +50,14 @@ Ten river floodplains, six African flood regimes, 2015–2025
   sees **85–91%** of the radar-detected flood cell-days that follow heavy rain.
   A naive "unobserved = dry" pipeline mislabels **50–73%** of flood-season flood
   windows.
+<p align="center">
+  <img alt="Animation of the 2024 flood season on the Bénoué: 7-day forecast probability (left) and what radar and optical satellites saw in the same days (right), with optical blind spots hatched" src="assets/figures/benoue-season.gif" width="820">
+  <br><sub>2024 flood season on the Bénoué. Left: the 7-day forecast. Right: what radar
+  (orange) and optical (green) satellites saw in the same days; hatched cells are
+  where clouds hid the ground from the optical satellite.
+  <a href="assets/figures/benoue-season.mp4">MP4</a></sub>
+</p>
+
 - **Radar is not automatically ground truth.** A standard backscatter threshold
   fails a physical false-alarm screen in 3 of 10 basins, mostly arid ones,
   where sand looks like water. In 4 more it is not corroborated by optical
@@ -108,8 +116,10 @@ flood forecast for any day since 2015, and compare it with what the radar
 see where clouds hid the ground.
 
 <p align="center">
-  <img src="assets/figures/explorer.jpg" width="860"
-       alt="AfriFlood Explorer: 3-day flood probability (blue) and radar-detected floods (orange) along the Benue around Garoua, 10 September 2024">
+  <img src="assets/figures/explorer-tour.gif" width="860"
+       alt="AfriFlood Explorer tour: the basin map of Africa, then the Bénoué stepping through the 2024 flood season with forecast and radar layers, then optical layers and cloud blind spots">
+  <br><sub>A real session of the app (<a href="assets/figures/explorer-tour.mp4">MP4</a>).
+  Every view has a shareable link: <code>#basin/date/horizon/layers</code>.</sub>
 </p>
 
 On the Bénoué the 3-seed model trained by `afriflood train` reaches PR-AUC 0.34 at the

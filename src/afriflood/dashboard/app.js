@@ -191,7 +191,6 @@ async function openBasin(id, date) {
     map.fitBounds(bounds(b.grid), { padding: [20, 20] });
     renderHeader(); renderBias(); renderModel();
     const want = date || b.suggested_date || defaultDate(b);
-    history.replaceState(null, "", `#${id}/${want}`);
     await setDate(want);
     toast("");
   } catch (e) { toast(`${t("err")}: ${e.message}`, 5000); }
@@ -207,12 +206,20 @@ function defaultDate(b) {
   return `${y}-${String(month).padStart(2, "0")}-15`;
 }
 
+function fitAfrica() {
+  const real = state.basins.filter((b) => b.grid && b.tier !== "synthetic");
+  if (!real.length) return map.setView([2, 20], 3);
+  const lat = real.flatMap((b) => [b.grid.south, b.grid.north]);
+  const lon = real.flatMap((b) => [b.grid.west, b.grid.east]);
+  map.fitBounds([[Math.min(...lat), Math.min(...lon)], [Math.max(...lat), Math.max(...lon)]], { padding: [40, 40] });
+}
+
 function closeBasin() {
   state.basin = null;
   Object.keys(overlays).forEach((k) => { map.removeLayer(overlays[k]); delete overlays[k]; });
   $("#view-basin").hidden = true; $("#view-list").hidden = false;
   history.replaceState(null, "", "#");
-  renderList(); map.setView([2, 20], 3);
+  renderList(); fitAfrica();
 }
 
 function renderHeader() {
@@ -222,13 +229,31 @@ function renderHeader() {
   $("#b-tier").outerHTML = `<span id="b-tier" class="tier ${b.tier}">${t(b.tier)}</span>`;
 }
 
+/* shareable state: #basin/date/horizon/layer,layer */
+function syncHash() {
+  const b = state.basin; if (!b) return;
+  const on = Object.keys(state.layers).filter((k) => state.layers[k]).join(",");
+  history.replaceState(null, "", `#${b.id}/${state.date}/${state.horizon}/${on}`);
+}
+function applyHashView(h, layers) {
+  if ([1, 3, 7].includes(+h)) {
+    state.horizon = +h;
+    document.querySelectorAll(".seg button").forEach((x) => x.setAttribute("aria-checked", +x.dataset.h === state.horizon));
+  }
+  if (layers) {
+    const on = new Set(layers.split(","));
+    for (const k of Object.keys(state.layers)) state.layers[k] = on.has(k);
+    document.querySelectorAll("[data-layer]").forEach((cb) => (cb.checked = state.layers[cb.dataset.layer]));
+  }
+}
+
 let reqId = 0;
 async function setDate(d) {
   const b = state.basin; if (!b) return;
   if (d < b.issue_dates.min) d = b.issue_dates.min;
   if (d > b.issue_dates.max) d = b.issue_dates.max;
   state.date = d; $("#date").value = d;
-  history.replaceState(null, "", `#${b.id}/${d}`);
+  syncHash();
   const my = ++reqId;
   const [fc, obs] = await Promise.all([
     b.model ? api(`/v1/basins/${b.id}/forecast?issued=${d}&v=${encodeURIComponent(b.model.trained_at)}`).catch((e) => ({ error: e })) : null,
@@ -366,10 +391,10 @@ $("#date").addEventListener("change", (e) => e.target.value && setDate(e.target.
 document.querySelectorAll(".seg button").forEach((btn) => btn.addEventListener("click", () => {
   state.horizon = +btn.dataset.h;
   document.querySelectorAll(".seg button").forEach((x) => x.setAttribute("aria-checked", x === btn));
-  drawLayers(); renderStats();
+  drawLayers(); renderStats(); syncHash();
 }));
 document.querySelectorAll("[data-layer]").forEach((cb) => cb.addEventListener("change", () => {
-  state.layers[cb.dataset.layer] = cb.checked; drawLayers();
+  state.layers[cb.dataset.layer] = cb.checked; drawLayers(); syncHash();
 }));
 $("#lang").addEventListener("click", () => { state.lang = state.lang === "fr" ? "en" : "fr"; localSet("lang", state.lang); applyLang(); });
 document.addEventListener("keydown", (e) => {
@@ -384,7 +409,9 @@ document.addEventListener("keydown", (e) => {
     const res = await api("/v1/basins");
     state.basins = res.basins;
     renderList();
-    const [id, d] = location.hash.slice(1).split("/");
+    if (!location.hash.slice(1)) fitAfrica();
+    const [id, d, h, layers] = location.hash.slice(1).split("/");
+    applyHashView(h, layers);
     if (id && state.basins.some((b) => b.id === id)) openBasin(id, d);
   } catch (e) { toast(`${t("err")}: ${e.message}`, 6000); }
 })();
