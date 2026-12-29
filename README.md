@@ -73,7 +73,7 @@ Details: [preregistration](docs/preregistration.md),
 ```bash
 git clone https://github.com/MELAI-1/AfriFlood && cd AfriFlood
 python -m pip install -e ".[dev]"          # add ".[ee]" to extract real data
-pytest                                      # 37 tests
+pytest                                      # 44 tests
 ```
 
 ## Quick start
@@ -131,6 +131,11 @@ afriflood serve                                    # web app + API, docs at /doc
 | `GET /v1/basins/{id}/observations?issued=…` | what S1 and S2 saw in the following 7 days, and where S2 saw nothing |
 | `GET /v1/basins/{id}/timeseries` | daily basin rain and the share of the basin each sensor saw |
 | `GET /v1/forecast`, `/v1/alerts` | a validated `ForecastArtifact` file (`afriflood forecast --out`) |
+
+**Your own area or your own data:** `afriflood extract --bbox W S E N` for any
+area from public satellites, or `afriflood import --file my_data.npz` for your
+own rain, terrain and flood maps. No account is needed for an import. See
+[docs/your-data.md](docs/your-data.md).
 
 Grids are compact (uint8, base64), and responses are gzipped and cacheable. A
 basin is unpacked once into a memory-mapped cache, so the server runs ten

@@ -112,6 +112,9 @@ def fetch(image, grid: Grid, retries: int = 4, max_bands: int = 96) -> np.ndarra
     NumPy response header grows with the number and length of band names).
     """
     n = image.bandNames().size().getInfo()
+    H, W = grid.shape
+    # keep each response under ~6.4 MB of float32 whatever the grid size
+    max_bands = min(max_bands, max(4, 1_600_000 // (H * W)))
     parts = []
     for i in range(0, n, max_bands):
         k = min(max_bands, n - i)

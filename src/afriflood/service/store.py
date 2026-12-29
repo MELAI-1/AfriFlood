@@ -273,6 +273,7 @@ class BasinStore:
             "cache_version": CACHE_VERSION,
             "id": basin_id,
             "name": cube_meta.get("name"),
+            "source": cube_meta.get("source"),
             "start_date": start,
             "n_days": int(days),
             "shape": list(map(int, shape)),
@@ -314,7 +315,11 @@ class BasinStore:
             lo, hi = b.issue_range
             out.update(
                 name=s.get("name") or b.meta.get("name") or out["name"],
-                tier="synthetic" if b.meta.get("synthetic") else out["tier"],
+                tier=(
+                    "synthetic"
+                    if b.meta.get("synthetic")
+                    else "user" if b.meta.get("source") == "user" else out["tier"]
+                ),
                 grid=b.meta["grid"],
                 shape=b.meta["shape"],
                 sensors=b.sensors,

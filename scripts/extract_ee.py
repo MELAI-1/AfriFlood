@@ -24,7 +24,19 @@ from afriflood.datasets import earthengine as E
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--project", required=True)
-    ap.add_argument("--region", default="benoue", choices=sorted(E.REGIONS))
+    ap.add_argument(
+        "--region", default="benoue", help="panel basin, or a new name with --bbox"
+    )
+    ap.add_argument(
+        "--bbox",
+        type=float,
+        nargs=4,
+        metavar=("WEST", "SOUTH", "EAST", "NORTH"),
+        help="any area in degrees (default grid 0.01 deg, at most 250 x 250 cells)",
+    )
+    ap.add_argument(
+        "--res", type=float, default=0.01, help="grid step in degrees (with --bbox)"
+    )
     ap.add_argument("--start-year", type=int, default=2015)
     ap.add_argument("--end-year", type=int, default=2025)
     ap.add_argument("--out", default="data/raw/ee")
@@ -33,7 +45,17 @@ def main() -> None:
     import ee
 
     ee.Initialize(project=args.project)
-    grid = E.REGIONS[args.region]
+    if args.bbox:
+        grid = E.Grid(*args.bbox, res=args.res)
+        H, W = grid.shape
+        if H < 8 or W < 8 or H * W > 250 * 250:
+            ap.error(
+                f"--bbox gives a {H}x{W} grid: need 8x8 to 250x250 cells (adjust --res)"
+            )
+    elif args.region in E.REGIONS:
+        grid = E.REGIONS[args.region]
+    else:
+        ap.error(f"unknown region {args.region!r}: give --bbox W S E N for a new area")
     out = Path(args.out) / args.region
     out.mkdir(parents=True, exist_ok=True)
     (out / "manifest.json").write_text(

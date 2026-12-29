@@ -11,7 +11,7 @@ const I18N = {
     l_fc: "Forecast probability", l_s1: "Flood seen by radar (S1)", l_s2: "Flood seen by optical (S2)",
     l_blind: "Not seen by optical (clouds)", l_riv: "Main channels",
     year: "The year around this date", chart_hint: "Click the chart to jump to a date.",
-    corroborated: "corroborated", screened: "screened", excluded: "excluded", unknown: "unrated", synthetic: "synthetic",
+    corroborated: "corroborated", screened: "screened", excluded: "excluded", unknown: "unrated", user: "your data", synthetic: "synthetic",
     model_ready: "model ready", no_model: "no model yet",
     max_p: "highest risk", area50: "cells ≥ 10 % (~1 km² each)", rain3: "rain, last 3 days (basin mean)",
     s1seen: "radar saw", s2seen: "optical saw", of_basin: "of the basin",
@@ -35,7 +35,7 @@ const I18N = {
     l_fc: "Probabilité prévue", l_s1: "Crue vue par le radar (S1)", l_s2: "Crue vue par l’optique (S2)",
     l_blind: "Non vu par l’optique (nuages)", l_riv: "Chenaux principaux",
     year: "L’année autour de cette date", chart_hint: "Cliquez sur le graphique pour changer de date.",
-    corroborated: "corroborée", screened: "filtrée", excluded: "exclue", unknown: "non évaluée", synthetic: "synthétique",
+    corroborated: "corroborée", screened: "filtrée", excluded: "exclue", unknown: "non évaluée", user: "vos données", synthetic: "synthétique",
     model_ready: "modèle prêt", no_model: "pas encore de modèle",
     max_p: "risque maximal", area50: "cellules ≥ 10 % (~1 km² chacune)", rain3: "pluie, 3 derniers jours (moyenne)",
     s1seen: "le radar a vu", s2seen: "l’optique a vu", of_basin: "du bassin",
@@ -168,7 +168,7 @@ function renderList() {
     btn.addEventListener("click", () => openBasin(b.id));
     li.append(btn); ul.append(li);
     if (b.grid && !state.basin) {
-      const color = { corroborated: "#1a7f4b", screened: "#a76a00", synthetic: "#6b7785" }[b.tier] || "#b3261e";
+      const color = { corroborated: "#1a7f4b", screened: "#a76a00", synthetic: "#6b7785", user: "#1f7ae0" }[b.tier] || "#b3261e";
       const m = L.rectangle(bounds(b.grid), { color, weight: 2, fillOpacity: 0.12 })
         .bindTooltip(b.name.split(",")[0], { permanent: false, direction: "top", className: "basin-label" })
         .on("click", () => openBasin(b.id));

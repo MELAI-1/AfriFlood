@@ -21,6 +21,8 @@ import time
 from datetime import date
 from pathlib import Path
 
+import numpy as np
+
 from afriflood import __version__
 
 DEMO_ID = "demo_synthetic"
@@ -129,6 +131,7 @@ def cmd_prepare(args) -> int:
 
 
 def cmd_extract(args) -> int:
+    bbox = ["--bbox", *map(str, args.bbox), "--res", str(args.res)] if args.bbox else []
     cmd = [
         sys.executable,
         str(_scripts_dir() / "extract_ee.py"),
@@ -140,8 +143,45 @@ def cmd_extract(args) -> int:
         str(args.start_year),
         "--end-year",
         str(args.end_year),
+        *bbox,
     ]
     return subprocess.call(cmd)
+
+
+def cmd_import(args) -> int:
+    import re
+
+    from afriflood.datasets.byod import (
+        ImportFormatError,
+        build_basin,
+        import_user_data,
+        read_user_file,
+        write_example,
+    )
+
+    if args.example:
+        path = write_example(args.example)
+        print(
+            f"wrote {path}: a valid input file (synthetic values) to copy the format from"
+        )
+        print("variables:", ", ".join(sorted(np.load(path).files)))
+        return 0
+    if not args.basin or not args.file:
+        sys.exit("give --basin and --file (or --example PATH to see the format)")
+    if not re.fullmatch(r"[a-z0-9_]{2,40}", args.basin):
+        sys.exit("--basin must be 2-40 lowercase letters, digits or _")
+    s = _settings(args)
+    try:
+        raw = import_user_data(
+            read_user_file(args.file), args.basin, args.raw, name=args.name
+        )
+    except ImportFormatError as error:
+        sys.exit(f"cannot import {args.file}: {error}")
+    built = build_basin(raw, s.data_dir, args.basin, name=args.name)
+    _store(args).prepare(args.basin, force=True)
+    print(f"{args.basin}: label sources {', '.join(built)}; ready in the web app")
+    print(f"next:  afriflood train --basin {args.basin}   then   afriflood serve")
+    return 0
 
 
 def cmd_build(args) -> int:
@@ -181,10 +221,14 @@ def cmd_train(args) -> int:
         log=lambda m: print(m, flush=True),
     )
     m = card.test_metrics.get("3d", {})
-    print(
-        f"done in {card.train_seconds / 60:.1f} min · test {card.test_period[0]}..{card.test_period[1]} · "
-        f"PR-AUC(3d) {m.get('pr_auc', float('nan')):.3f} vs base rate {m.get('base_rate', float('nan')):.3f}"
-    )
+    span = f"test {card.test_period[0]}..{card.test_period[1]}"
+    if "pr_auc" in m:
+        score = f"PR-AUC(3d) {m['pr_auc']:.3f} vs base rate {m['base_rate']:.3f}"
+    else:
+        score = (
+            "no observed flood in the test period, so no skill score (more years help)"
+        )
+    print(f"done in {card.train_seconds / 60:.1f} min · {span} · {score}")
     print(f"model: {store.settings.model_dir / args.basin / 'model.pt'}")
     return 0
 
@@ -407,7 +451,31 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p.add_argument("--start-year", type=int, default=2015)
     p.add_argument("--end-year", type=int, default=2025)
+    p.add_argument(
+        "--bbox",
+        type=float,
+        nargs=4,
+        metavar=("WEST", "SOUTH", "EAST", "NORTH"),
+        help="any area (degrees); then --basin is the new basin's name",
+    )
+    p.add_argument("--res", type=float, default=0.01, help="grid step, degrees")
     p.set_defaults(fn=cmd_extract)
+
+    p = sub.add_parser(
+        "import",
+        parents=[common],
+        help="your own data (.npz or NetCDF) -> a basin usable everywhere",
+    )
+    p.add_argument("--basin", help="id for the new basin (letters, digits, _)")
+    p.add_argument("--file", help="input file; see `afriflood import --example`")
+    p.add_argument("--name", help="display name")
+    p.add_argument(
+        "--raw", default="data/raw/user", help="where the raw layout is written"
+    )
+    p.add_argument(
+        "--example", metavar="PATH", help="write a small valid input file and exit"
+    )
+    p.set_defaults(fn=cmd_import)
 
     p = sub.add_parser("build", help="assemble S1/S2 FloodCubes from an extraction")
     p.add_argument("--basin", required=True)

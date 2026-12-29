@@ -74,6 +74,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .tier.corroborated { color: var(--good); }
 .tier.screened { color: var(--warn); }
 .tier.excluded, .tier.unknown { color: var(--bad); }
+.tier.user { color: var(--water); }
 .tier.synthetic { color: var(--muted); border-style: dashed; }
 .meta { margin: 0 0 12px; color: var(--ink-2); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .back { margin-bottom: 8px; }
