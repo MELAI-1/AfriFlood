@@ -28,3 +28,7 @@ runs/
 
 # local only: paper (Overleaf)
 paper/
+
+# trained models for the web app (afriflood train)
+models/
+data/serving/cache/

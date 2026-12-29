@@ -73,3 +73,20 @@ implemented; require consent, approved providers, delivery logging, opt-out,
 local-language templates, rate limiting, false-alarm review, and authorization
 from the relevant agency before adding it.
 
+
+## AfriFlood Explorer (v0.3, December 2026)
+
+The dashboard is now a map app over per-basin endpoints (`/v1/basins/...`).
+Run it with `afriflood serve`, or `afriflood demo` for the synthetic basin. Each
+basin is unpacked once into a memory-mapped cache (`data/serving/cache/`). A
+per-basin AfriFlood-Net ensemble (`models/<basin>/`, trained with
+`afriflood train`) gives hindcast probability grids, and the app shows them next
+to what Sentinel-1 and Sentinel-2 actually observed.
+
+Uncertainty is the ensemble min–max, labelled `experimental`. The `ForecastArtifact`
+endpoints above still work: `afriflood forecast --out` writes a validated artifact.
+
+Still out of scope:
+- operational issue-time rainfall forecasts (GFS is phase 2);
+- authentication;
+- alert dispatch.

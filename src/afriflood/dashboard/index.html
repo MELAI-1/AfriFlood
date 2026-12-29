@@ -1,40 +1,88 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>AfriFlood | Research dashboard</title>
-    <link rel="stylesheet" href="/static/styles.css">
-  </head>
-  <body>
-    <header>
-      <p class="eyebrow">Research prototype · Cameroon case study</p>
-      <h1>AfriFlood risk outlook</h1>
-      <p class="warning">Not an official warning. Confirm all information with local authorities.</p>
-    </header>
-    <main>
-      <section class="controls" aria-label="Forecast controls">
-        <label for="horizon">Forecast horizon</label>
-        <select id="horizon">
-          <option value="1">1 day</option>
-          <option value="3">3 days</option>
-          <option value="7">7 days</option>
-        </select>
-        <button id="refresh" type="button">Load outlook</button>
-      </section>
-      <p id="status" role="status">No forecast loaded.</p>
-      <section>
-        <h2>Risk cells</h2>
-        <div id="cells" class="grid" aria-live="polite"></div>
-      </section>
-      <details>
-        <summary>Limitations and uncertainty</summary>
-        <p>Forecast probabilities and intervals are only as trustworthy as their
-          validation, event labels, and input coverage. Missing/cloud-obscured data
-          are not evidence of no flooding. This prototype does not dispatch alerts.</p>
-      </details>
-    </main>
-    <script src="/static/app.js" defer></script>
-  </body>
-</html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AfriFlood Explorer</title>
+  <meta name="description" content="Flood hindcasts and satellite label bias for African river basins (research tool).">
+  <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="AfriFlood home">
+      <img src="/static/icon.svg" alt="" width="22" height="27">
+      <span><b>Afri</b><b class="flood">Flood</b> <span class="muted">Explorer</span></span>
+    </a>
+    <p class="notice" data-i18n="notice">Research hindcast · not an official warning</p>
+    <nav class="topnav">
+      <a href="/docs" target="_blank" rel="noopener" data-i18n="api">API</a>
+      <button id="lang" type="button" class="ghost" aria-label="Language">FR</button>
+    </nav>
+  </header>
 
+  <div class="layout">
+    <aside class="panel" id="panel" aria-live="polite">
+      <!-- list view -->
+      <section id="view-list">
+        <h1 data-i18n="title">African flood basins</h1>
+        <p class="lead" data-i18n="lead">Pick a basin to replay the flood forecast on any day since 2015 and compare it with what the radar and optical satellites actually saw.</p>
+        <ul id="basins" class="basin-list"></ul>
+        <p class="fine" data-i18n="tiers">Radar reference: <b>corroborated</b> = trustworthy flood labels; <b>screened</b> = usable with care; <b>excluded</b> = radar labels unreliable here.</p>
+      </section>
+
+      <!-- basin view -->
+      <section id="view-basin" hidden>
+        <button id="back" class="ghost back" type="button">← <span data-i18n="all">All basins</span></button>
+        <h1 id="b-name"></h1>
+        <p class="meta"><span id="b-regime"></span> <span id="b-tier" class="tier"></span></p>
+
+        <div class="controls">
+          <label class="lbl" for="date" data-i18n="issued">Issue date</label>
+          <div class="daterow">
+            <button class="ghost icon" id="prev" type="button" aria-label="Previous day">‹</button>
+            <input type="date" id="date">
+            <button class="ghost icon" id="next" type="button" aria-label="Next day">›</button>
+          </div>
+          <div class="seg" role="radiogroup" aria-label="Horizon">
+            <button type="button" data-h="1" role="radio">1 <span data-i18n="d">d</span></button>
+            <button type="button" data-h="3" role="radio" aria-checked="true">3 <span data-i18n="d">d</span></button>
+            <button type="button" data-h="7" role="radio">7 <span data-i18n="d">d</span></button>
+          </div>
+        </div>
+
+        <div class="stats" id="stats"></div>
+
+        <fieldset class="layers">
+          <legend data-i18n="layers">Map layers</legend>
+          <label><input type="checkbox" data-layer="forecast" checked> <i class="sw sw-fc"></i><span data-i18n="l_fc">Forecast probability</span></label>
+          <label><input type="checkbox" data-layer="s1" checked> <i class="sw sw-s1"></i><span data-i18n="l_s1">Flood seen by radar (S1)</span></label>
+          <label><input type="checkbox" data-layer="s2"> <i class="sw sw-s2"></i><span data-i18n="l_s2">Flood seen by optical (S2)</span></label>
+          <label><input type="checkbox" data-layer="blind"> <i class="sw sw-blind"></i><span data-i18n="l_blind">Not seen by optical (clouds)</span></label>
+          <label><input type="checkbox" data-layer="rivers" checked> <i class="sw sw-riv"></i><span data-i18n="l_riv">Main channels</span></label>
+        </fieldset>
+        <div class="ramp" aria-hidden="true"><span>0%</span><i></i><span>≥ 20%</span></div>
+
+        <section class="chart-block">
+          <h2 data-i18n="year">The year around this date</h2>
+          <div id="chart"></div>
+          <p class="fine" data-i18n="chart_hint">Click the chart to jump to a date.</p>
+        </section>
+
+        <section id="bias" class="bias"></section>
+        <section id="model" class="model"></section>
+      </section>
+    </aside>
+
+    <main class="mapwrap">
+      <div id="map" aria-label="Map"></div>
+      <div id="toast" role="status" hidden></div>
+      <div id="tip" class="tip" hidden></div>
+    </main>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+  <script src="/static/app.js" defer></script>
+</body>
+</html>

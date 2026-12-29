@@ -1,0 +1,465 @@
+"""``afriflood``: one command for the whole tool.
+
+afriflood demo                      # synthetic basin, trained model, web app (no account needed)
+afriflood doctor                    # what is installed, found and ready
+afriflood basins                    # basins on disk and their status
+afriflood extract --basin benoue --project <gcp-project>   # Earth Engine (needs the [ee] extra)
+afriflood build   --basin benoue    # raw extraction -> FloodCubes (S1 and S2 labels)
+afriflood train   --basin benoue    # AfriFlood-Net ensemble for the web app
+afriflood forecast --basin benoue --date 2024-08-15 [--out forecast.json]
+afriflood serve                     # web app + REST API on http://127.0.0.1:8000
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import subprocess
+import sys
+import time
+from datetime import date
+from pathlib import Path
+
+from afriflood import __version__
+
+DEMO_ID = "demo_synthetic"
+
+
+def _settings(args):
+    from afriflood.service.store import Settings
+
+    d = Settings.from_env()
+    return Settings(
+        data_dir=Path(args.data or d.data_dir),
+        cache_dir=Path(args.cache or d.cache_dir),
+        model_dir=Path(args.models or d.model_dir),
+        summary_path=d.summary_path,
+    )
+
+
+def _store(args):
+    from afriflood.service.store import BasinStore
+
+    return BasinStore(_settings(args))
+
+
+def _scripts_dir() -> Path:
+    d = Path(__file__).resolve().parents[2] / "scripts"
+    if not d.is_dir():
+        sys.exit(
+            "this command needs a source checkout of AfriFlood (scripts/ not found)"
+        )
+    return d
+
+
+# ----------------------------------------------------------------------------- commands
+def cmd_doctor(args) -> int:
+    import platform
+
+    import numpy
+    import torch
+
+    ok = "\033[32m✓\033[0m"
+    no = "\033[33m–\033[0m"
+    print(
+        f"AfriFlood {__version__} · Python {platform.python_version()} · NumPy {numpy.__version__}"
+    )
+    dev = "cuda" if torch.cuda.is_available() else "cpu"
+    print(f"{ok} PyTorch {torch.__version__} ({dev})")
+    try:
+        import ee  # noqa: F401
+
+        print(f"{ok} earthengine-api installed (afriflood extract available)")
+    except ImportError:
+        print(
+            f"{no} earthengine-api missing: pip install 'afriflood[ee]' to extract real data"
+        )
+    s = _settings(args)
+    store = _store(args)
+    basins = store.available()
+    print(f"{ok if basins else no} {len(basins)} basin(s) in {s.data_dir}")
+    models = [b for b in basins if (s.model_dir / b / "model.pt").exists()]
+    print(
+        f"{ok if models else no} {len(models)} trained model(s) in {s.model_dir}: {', '.join(models) or '-'}"
+    )
+    print(
+        f"{ok if s.summary_path.exists() else no} label-bias summary: {s.summary_path}"
+    )
+    if not basins:
+        print("\nNo data yet. Try:  afriflood demo")
+    return 0
+
+
+def cmd_basins(args) -> int:
+    store = _store(args)
+    s = store.settings
+    rows = []
+    for b in store.available():
+        d = store.describe(b)
+        cached = (s.cache_dir / b / "meta.json").exists()
+        model = (s.model_dir / b / "model.pt").exists()
+        rows.append(
+            (
+                b,
+                d["name"],
+                d["tier"],
+                "yes" if cached else "no",
+                "yes" if model else "no",
+            )
+        )
+    if not rows:
+        print("no basins found; run `afriflood demo` or `afriflood build --basin <id>`")
+        return 0
+    head = ("id", "name", "radar tier", "prepared", "model")
+    w = [max(len(str(r[i])) for r in [head, *rows]) for i in range(5)]
+    for r in [head, *rows]:
+        print("  ".join(str(v).ljust(w[i]) for i, v in enumerate(r)))
+    return 0
+
+
+def cmd_prepare(args) -> int:
+    store = _store(args)
+    ids = store.available() if args.all else [args.basin]
+    for b in ids:
+        t = time.time()
+        store.prepare(b, force=args.force)
+        print(f"{b}: ready ({time.time() - t:.1f}s)")
+    return 0
+
+
+def cmd_extract(args) -> int:
+    cmd = [
+        sys.executable,
+        str(_scripts_dir() / "extract_ee.py"),
+        "--project",
+        args.project,
+        "--region",
+        args.basin,
+        "--start-year",
+        str(args.start_year),
+        "--end-year",
+        str(args.end_year),
+    ]
+    return subprocess.call(cmd)
+
+
+def cmd_build(args) -> int:
+    return subprocess.call(
+        [
+            sys.executable,
+            str(_scripts_dir() / "build_real_cube.py"),
+            "--region",
+            args.basin,
+        ]
+    )
+
+
+def cmd_train(args) -> int:
+    from afriflood.service.model import train_basin
+
+    store = _store(args)
+    tier = store.describe(args.basin)["tier"]
+    if tier == "excluded" and not args.force:
+        sys.exit(
+            f"{args.basin}: radar labels are unreliable here (tier 'excluded'); "
+            "a model trained on them would mislead. Use --force to train anyway."
+        )
+    basin = store.get(args.basin)
+    print(
+        f"training {args.basin} on {args.sensor.upper()} labels, seeds {args.seeds}, "
+        f"{args.epochs} epochs (stride {args.stride})",
+        flush=True,
+    )
+    card = train_basin(
+        basin,
+        store.settings.model_dir / args.basin,
+        sensor=args.sensor,
+        seeds=tuple(args.seeds),
+        epochs=args.epochs,
+        stride=args.stride,
+        log=lambda m: print(m, flush=True),
+    )
+    m = card.test_metrics.get("3d", {})
+    print(
+        f"done in {card.train_seconds / 60:.1f} min · test {card.test_period[0]}..{card.test_period[1]} · "
+        f"PR-AUC(3d) {m.get('pr_auc', float('nan')):.3f} vs base rate {m.get('base_rate', float('nan')):.3f}"
+    )
+    print(f"model: {store.settings.model_dir / args.basin / 'model.pt'}")
+    return 0
+
+
+def cmd_forecast(args) -> int:
+    from afriflood.service.model import ForecastModel
+    from afriflood.service.store import HORIZONS
+
+    store = _store(args)
+    basin = store.get(args.basin)
+    path = store.settings.model_dir / args.basin / "model.pt"
+    if not path.exists():
+        sys.exit(
+            f"no model for {args.basin}: run `afriflood train --basin {args.basin}`"
+        )
+    lo, hi = basin.issue_range
+    when = date.fromisoformat(args.date) if args.date else hi
+    if not lo <= when <= hi:
+        sys.exit(f"--date must be within {lo}..{hi}")
+    day = basin.day_index(when)
+    p = ForecastModel.load(path).predict(basin, day)
+    for k, h in enumerate(HORIZONS):
+        m = p["mean"][k]
+        print(
+            f"{h}-day window from {when}: max {m.max():.1%}, mean {m.mean():.2%}, "
+            f"cells >= {args.threshold:.0%}: {(m >= args.threshold).sum()}"
+        )
+    if args.out:
+        art = _artifact(basin, day, p, args.threshold, path)
+        Path(args.out).write_text(json.dumps(art, indent=2))
+        print(f"wrote {args.out} (schema afriflood.api.schemas.ForecastArtifact)")
+    return 0
+
+
+def _artifact(basin, day, p, threshold, model_path) -> dict:
+    """Cells above ``threshold`` in the public ForecastArtifact contract."""
+    from datetime import UTC, datetime
+
+    import numpy as np
+
+    from afriflood.api.schemas import ForecastArtifact
+    from afriflood.service.store import HORIZONS
+
+    g = basin.meta["grid"]
+    forecasts = []
+    for k, h in enumerate(HORIZONS):
+        rows, cols = np.nonzero(p["mean"][k] >= threshold)
+        cells = []
+        for r, c in zip(rows, cols, strict=True):
+            mean = float(p["mean"][k][r, c])
+            lower = min(float(p["lower"][k][r, c]), mean)
+            upper = max(float(p["upper"][k][r, c]), mean)
+            cells.append(
+                {
+                    "cell_id": f"{basin.id}-r{r}c{c}",
+                    "latitude": round(g["north"] - (r + 0.5) * g["res"], 5),
+                    "longitude": round(g["west"] + (c + 0.5) * g["res"], 5),
+                    "probability": mean,
+                    "lower_bound": lower,
+                    "upper_bound": upper,
+                    "uncertainty_status": "experimental",
+                }
+            )
+        forecasts.append(
+            {
+                "horizon_days": h,
+                "valid_date": basin.date_of(day + h).isoformat(),
+                "cells": cells,
+            }
+        )
+    art = {
+        "issued_at": datetime.combine(
+            basin.date_of(day), datetime.min.time(), UTC
+        ).isoformat(),
+        "model_version": f"afrifloodnet-{__version__}-{int(model_path.stat().st_mtime)}",
+        "region": basin.id,
+        "source_manifest_version": basin.meta.get("start_date", "unknown"),
+        "forecasts": forecasts,
+    }
+    ForecastArtifact.model_validate(art)  # never write an artifact the API would refuse
+    return art
+
+
+def cmd_serve(args) -> int:
+    import uvicorn
+
+    s = _settings(args)
+    os.environ["AFRIFLOOD_DATA_DIR"] = str(s.data_dir)
+    os.environ["AFRIFLOOD_CACHE_DIR"] = str(s.cache_dir)
+    os.environ["AFRIFLOOD_MODEL_DIR"] = str(s.model_dir)
+    url = f"http://{args.host}:{args.port}"
+    print(f"AfriFlood Explorer on {url}  (API docs: {url}/docs)", flush=True)
+    uvicorn.run(
+        "afriflood.api.app:app",
+        host=args.host,
+        port=args.port,
+        reload=args.reload,
+        log_level="warning",
+    )
+    return 0
+
+
+def cmd_demo(args) -> int:
+    """Synthetic basin end to end: data, model, web app. No account or download."""
+    s = _settings(args)
+    make_demo_basin(s.data_dir)
+    store = _store(args)
+    store.prepare(DEMO_ID, force=True)
+    if not (s.model_dir / DEMO_ID / "model.pt").exists() or args.retrain:
+        from afriflood.service.model import train_basin
+
+        print(
+            "training a small model on the synthetic basin (about a minute)…",
+            flush=True,
+        )
+        train_basin(
+            store.get(DEMO_ID),
+            s.model_dir / DEMO_ID,
+            epochs=3,
+            stride=3,
+            log=lambda m: print(m, flush=True),
+        )
+    if args.no_serve:
+        return 0
+    return cmd_serve(args)
+
+
+def make_demo_basin(
+    data_dir: Path, n_days: int = 730, size: int = 64, seed: int = 7
+) -> None:
+    """A synthetic basin in the cube layout of real ones (S1 = full truth, S2 = cloud-masked).
+
+    It is placed at 0°N 0°E in the Gulf of Guinea, open sea, so it can never be
+    mistaken for a real place.
+    """
+    import numpy as np
+
+    from afriflood.datasets.synthetic import ARCHETYPES, make_synthetic_cube
+
+    data_dir.mkdir(parents=True, exist_ok=True)
+    sudanian = next(a for a in ARCHETYPES if a.name == "sudanian")
+    c = make_synthetic_cube(
+        n_days=n_days, size=size, seed=seed, archetypes=(sudanian,), held_out=()
+    )
+    common = dict(
+        rain_obs=c.rain_obs.astype(np.float32),
+        rain_fcst=np.zeros((1, n_days, 3, 1, 1), np.float32),
+        static=c.static.astype(np.float32),
+        receiver=c.receiver.astype(np.int32),
+        region_names=np.array([DEMO_ID]),
+        start_doy=np.int64(1),
+        has_oracle=np.bool_(True),
+    )
+    flood = c.flood.astype(np.uint8)
+    obs = c.obs_mask.astype(bool)
+    np.savez_compressed(
+        data_dir / f"{DEMO_ID}-real-s1.npz",
+        flood=flood,
+        obs_mask=np.ones_like(obs),
+        **common,
+    )
+    np.savez_compressed(
+        data_dir / f"{DEMO_ID}-real-s2.npz", flood=flood & obs, obs_mask=obs, **common
+    )
+    res = 0.01
+    meta = {
+        "source": "synthetic",
+        "name": "Synthetic demo basin (not a real place)",
+        "start_date": "2020-01-01",
+        "manifest": {
+            "grid": {
+                "west": 0.0,
+                "south": 0.0,
+                "east": size * res,
+                "north": size * res,
+                "res": res,
+            }
+        },
+        "unreliable_months": [],
+    }
+    for s in ("s1", "s2"):
+        (data_dir / f"{DEMO_ID}-real-{s}.json").write_text(json.dumps(meta, indent=2))
+
+
+# ----------------------------------------------------------------------------- parser
+def build_parser() -> argparse.ArgumentParser:
+    ap = argparse.ArgumentParser(
+        prog="afriflood",
+        description="AfriFlood: observation-aware flood forecasting tool.",
+    )
+    ap.add_argument("--version", action="version", version=f"afriflood {__version__}")
+    common = argparse.ArgumentParser(add_help=False)
+    common.add_argument(
+        "--data", help="cube directory (default data/processed, env AFRIFLOOD_DATA_DIR)"
+    )
+    common.add_argument("--cache", help="serving cache (default data/serving/cache)")
+    common.add_argument("--models", help="model directory (default models)")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+
+    sub.add_parser(
+        "doctor", parents=[common], help="check the installation and what is ready"
+    ).set_defaults(fn=cmd_doctor)
+    sub.add_parser(
+        "basins", parents=[common], help="list basins and their status"
+    ).set_defaults(fn=cmd_basins)
+
+    p = sub.add_parser(
+        "prepare", parents=[common], help="unpack basins into the fast serving cache"
+    )
+    g = p.add_mutually_exclusive_group(required=True)
+    g.add_argument("--basin")
+    g.add_argument("--all", action="store_true")
+    p.add_argument("--force", action="store_true")
+    p.set_defaults(fn=cmd_prepare)
+
+    p = sub.add_parser("extract", help="download a basin from Google Earth Engine")
+    p.add_argument("--basin", required=True)
+    p.add_argument(
+        "--project", required=True, help="Earth Engine-enabled Cloud project"
+    )
+    p.add_argument("--start-year", type=int, default=2015)
+    p.add_argument("--end-year", type=int, default=2025)
+    p.set_defaults(fn=cmd_extract)
+
+    p = sub.add_parser("build", help="assemble S1/S2 FloodCubes from an extraction")
+    p.add_argument("--basin", required=True)
+    p.set_defaults(fn=cmd_build)
+
+    p = sub.add_parser(
+        "train", parents=[common], help="train the web-app model for a basin"
+    )
+    p.add_argument("--basin", required=True)
+    p.add_argument("--sensor", default="s1", choices=["s1", "s2"])
+    p.add_argument("--seeds", type=int, nargs="+", default=[0, 1, 2])
+    p.add_argument("--epochs", type=int, default=5)
+    p.add_argument(
+        "--stride", type=int, default=4, help="use every n-th training day (speed)"
+    )
+    p.add_argument(
+        "--force",
+        action="store_true",
+        help="train even where radar labels are unreliable",
+    )
+    p.set_defaults(fn=cmd_train)
+
+    p = sub.add_parser("forecast", parents=[common], help="hindcast one issue date")
+    p.add_argument("--basin", required=True)
+    p.add_argument("--date", help="issue date YYYY-MM-DD (default: latest)")
+    p.add_argument("--threshold", type=float, default=0.5)
+    p.add_argument(
+        "--out", help="write a ForecastArtifact JSON (served by /v1/forecast)"
+    )
+    p.set_defaults(fn=cmd_forecast)
+
+    for name, fn, hlp in (
+        ("serve", cmd_serve, "run the web app and API"),
+        ("demo", cmd_demo, "synthetic basin + model + web app, no account needed"),
+    ):
+        p = sub.add_parser(name, parents=[common], help=hlp)
+        p.add_argument("--host", default="127.0.0.1")
+        p.add_argument("--port", type=int, default=8000)
+        p.add_argument("--reload", action="store_true")
+        if name == "demo":
+            p.add_argument("--retrain", action="store_true")
+            p.add_argument(
+                "--no-serve", action="store_true", help="prepare data and model only"
+            )
+        p.set_defaults(fn=fn)
+    return ap
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    return args.fn(args) or 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

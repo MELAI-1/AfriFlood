@@ -46,7 +46,7 @@ def test_health_does_not_claim_forecast_readiness() -> None:
 def test_dashboard_and_assets_are_served() -> None:
     page = client.get("/")
     assert page.status_code == 200
-    assert "AfriFlood risk outlook" in page.text
+    assert "AfriFlood Explorer" in page.text
     assert client.get("/static/styles.css").status_code == 200
     assert client.get("/static/app.js").status_code == 200
 

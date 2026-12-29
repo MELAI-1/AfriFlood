@@ -6,20 +6,38 @@ from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Query
 from fastapi import Path as ApiPath
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
+from afriflood import __version__
+from afriflood.api.basins import router as basins_router
 from afriflood.api.schemas import ForecastArtifact
 from afriflood.api.store import ForecastUnavailableError, load_forecast
 
 app = FastAPI(
     title="AfriFlood API",
-    version="0.1.0",
+    version=__version__,
     description=(
-        "Research prototype. Forecasts are served only from a validated artifact; "
-        "this API is not an operational warning service."
+        "Research prototype. Basin hindcasts compare AfriFlood-Net with what "
+        "Sentinel-1 (radar) and Sentinel-2 (optical) observed; the legacy "
+        "`/v1/forecast` endpoints serve a validated artifact file. This API is "
+        "not an operational warning service."
     ),
 )
+app.add_middleware(GZipMiddleware, minimum_size=1024)
+app.include_router(basins_router)
+
+
+@app.middleware("http")
+async def revalidate_static(request, call_next):
+    """Browsers revalidate the app shell, so an upgrade is never half-applied."""
+    response = await call_next(request)
+    if request.url.path == "/" or request.url.path.startswith("/static/"):
+        response.headers["Cache-Control"] = "no-cache"
+    return response
+
+
 _DASHBOARD_DIR = Path(__file__).parents[1] / "dashboard"
 app.mount("/static", StaticFiles(directory=_DASHBOARD_DIR), name="static")
 
@@ -31,9 +49,20 @@ def dashboard() -> FileResponse:
 
 
 @app.get("/health")
-def health() -> dict[str, str]:
+def health() -> dict[str, object]:
     """Return process health without implying forecast readiness."""
-    return {"status": "ok", "forecast_status": "artifact_required"}
+    from afriflood.api.basins import get_store
+
+    store = get_store()
+    basins = store.available()
+    models = [b for b in basins if (store.settings.model_dir / b / "model.pt").exists()]
+    return {
+        "status": "ok",
+        "version": __version__,
+        "forecast_status": "artifact_required",
+        "basins": len(basins),
+        "basins_with_model": models,
+    }
 
 
 @app.get("/v1/forecast", response_model=ForecastArtifact)

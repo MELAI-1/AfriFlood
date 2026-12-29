@@ -73,7 +73,7 @@ Details: [preregistration](docs/preregistration.md),
 ```bash
 git clone https://github.com/MELAI-1/AfriFlood && cd AfriFlood
 python -m pip install -e ".[dev]"          # add ".[ee]" to extract real data
-pytest                                      # 30 tests
+pytest                                      # 37 tests
 ```
 
 ## Quick start
@@ -99,6 +99,44 @@ Real data, for any basin in the panel or any box you define:
 python scripts/extract_ee.py --project <your-ee-project> --region logone   # Earth Engine → data/raw/ee/
 python scripts/build_real_cube.py --region logone                          # FloodCube + S1 vs S2 report
 ```
+
+## Use it as a tool: AfriFlood Explorer
+
+A web app and REST API on top of the library. Pick a basin on the map, replay the
+flood forecast for any day since 2015, and compare it with what the radar
+(Sentinel-1) and the optical satellite (Sentinel-2) actually saw. You can also
+see where clouds hid the ground.
+
+```bash
+afriflood demo          # synthetic basin + small model + web app: http://127.0.0.1:8000
+```
+
+The demo needs no account and no download. Its basin is synthetic and placed in
+open sea at 0°N 0°E, so it cannot be mistaken for a real place. For real basins,
+everything goes through the same command:
+
+```bash
+afriflood doctor                                   # what is installed, found and ready
+afriflood extract --basin benoue --project <ee-project>   # Earth Engine (pip install ".[ee]")
+afriflood build   --basin benoue                   # S1 and S2 FloodCubes
+afriflood train   --basin benoue                   # 3-seed AfriFlood-Net (about 1 h on a laptop CPU)
+afriflood forecast --basin benoue --date 2024-08-15 --out forecast.json
+afriflood serve                                    # web app + API, docs at /docs
+```
+
+| Endpoint | Returns |
+|---|---|
+| `GET /v1/basins` | basins, radar-reference tier, label-bias summary, model status |
+| `GET /v1/basins/{id}/forecast?issued=YYYY-MM-DD` | 1/3/7-day flood probability grids with the ensemble interval |
+| `GET /v1/basins/{id}/observations?issued=…` | what S1 and S2 saw in the following 7 days, and where S2 saw nothing |
+| `GET /v1/basins/{id}/timeseries` | daily basin rain and the share of the basin each sensor saw |
+| `GET /v1/forecast`, `/v1/alerts` | a validated `ForecastArtifact` file (`afriflood forecast --out`) |
+
+Grids are compact (uint8, base64), and responses are gzipped and cacheable. A
+basin is unpacked once into a memory-mapped cache, so the server runs ten
+basins on a laptop. Basins whose radar labels are unreliable are flagged, and
+`afriflood train` refuses them unless you pass `--force`. The app shows research
+hindcasts, **not official warnings**.
 
 ## Synthetic benchmark
 
@@ -144,6 +182,7 @@ their own observation masks, and a HydroSHEDS drainage graph.
 | `afriflood.splits` | temporal, leave-region-out and spatial-block splits with leakage gaps |
 | `afriflood.metrics`, `.calibration` | PR-AUC, Brier/BSS, ECE, block bootstrap; temperature scaling |
 | `afriflood.experiments` | config-driven runner, report merger, S1-vs-S2 label-bias analysis, H3 |
+| `afriflood.service`, `.api`, `.cli` | basin store (memory-mapped serving cache), per-basin model training and inference, REST API, web app, `afriflood` command |
 | `afriflood.excalidraw` | paper figures as editable Excalidraw scenes generated from run outputs |
 
 ## Reproduce

@@ -50,6 +50,7 @@ dev = [
 [project.scripts]
 afriflood-run = "afriflood.experiments.runner:main"
 afriflood-report = "afriflood.experiments.report:main"
+afriflood = "afriflood.cli:main"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/afriflood"]
@@ -57,6 +58,7 @@ include = [
   "src/afriflood/dashboard/*.html",
   "src/afriflood/dashboard/*.css",
   "src/afriflood/dashboard/*.js",
+  "src/afriflood/dashboard/*.svg",
 ]
 
 [tool.pytest.ini_options]
@@ -71,6 +73,9 @@ src = ["src", "tests"]
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
 ignore = ["E501"]  # line length is owned by black
+
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = ["fastapi.Query", "fastapi.Path"]
 
 [tool.black]
 line-length = 88
