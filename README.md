@@ -107,6 +107,15 @@ flood forecast for any day since 2015, and compare it with what the radar
 (Sentinel-1) and the optical satellite (Sentinel-2) actually saw. You can also
 see where clouds hid the ground.
 
+<p align="center">
+  <img src="assets/figures/explorer.jpg" width="860"
+       alt="AfriFlood Explorer: 3-day flood probability (blue) and radar-detected floods (orange) along the Benue around Garoua, 10 September 2024">
+</p>
+
+On the Bénoué the 3-seed model trained by `afriflood train` reaches PR-AUC 0.34 at the
+3-day horizon on 2023–2025, against a base rate of 0.026. Its Brier skill over the
+base rate is 0.18. Scores are measured on radar-observed cells only.
+
 ```bash
 afriflood demo          # synthetic basin + small model + web app: http://127.0.0.1:8000
 ```
