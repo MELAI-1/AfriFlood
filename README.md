@@ -171,6 +171,12 @@ little to learn calibration, so the app serves uncalibrated probabilities and
 the option stays experimental. Calibrating from several held-out years is the
 next step.
 
+These 2023–2025 scores have informed design choices, so they are no longer
+blind. The three models are now frozen for a one-shot test on 2026, a year
+they have never seen. The fingerprints and scoring rules were published before
+any 2026 data were extracted:
+[docs/blind_test_2026.md](docs/blind_test_2026.md).
+
 ```bash
 afriflood demo          # synthetic basin + small model + web app: http://127.0.0.1:8000
 ```

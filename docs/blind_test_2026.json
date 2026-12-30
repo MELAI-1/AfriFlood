@@ -1,0 +1,72 @@
+{
+  "year": 2026,
+  "frozen_at": "2026-12-30T21:59:27+00:00",
+  "code_commit": "4e97d51325021fc3bd90120386640576e209343c",
+  "library_version": "0.3.0",
+  "rules": {
+    "issue_days": "every day d of the target year such that CHIRPS rain exists for each of the 7 days d-6..d and d+7 is not after the last Sentinel-1 acquisition of the extraction",
+    "labels": "Sentinel-1, observed cells only (unobserved is not dry), frozen label settings",
+    "references": "climatology and persistence fitted on the frozen training period",
+    "intervals": "95 % paired block bootstrap over 30-day blocks, 1000 resamples",
+    "primary": "3-day PR-AUC: the model beats a reference in a basin if the 95 % interval of (model - reference) lies above 0",
+    "secondary": "same at 1 and 7 days, and for Brier skill",
+    "reporting": "all basins, horizons and metrics are reported, whatever the outcome"
+  },
+  "basins": {
+    "benoue": {
+      "model_sha256": "578a44a4073eb5261444e29a2b439f5827ebfaaea26ceb36a0022b7d55bf368e",
+      "sensor": "s1",
+      "train_period": [
+        "2015-01-31",
+        "2022-09-09"
+      ],
+      "history_inputs": true,
+      "calibration": null,
+      "data_end": "2025-12-31",
+      "labels": {
+        "min_obs_frac": 0.5,
+        "min_excess": 0.1,
+        "hand_max": 15.0,
+        "unreliable_months": [
+          3,
+          4,
+          5
+        ]
+      }
+    },
+    "ubangi": {
+      "model_sha256": "46ff2fc3a379270f3e897f35507cd53f60b8098c437ea857044ccaa9223a7043",
+      "sensor": "s1",
+      "train_period": [
+        "2015-01-31",
+        "2022-09-09"
+      ],
+      "history_inputs": true,
+      "calibration": null,
+      "data_end": "2025-12-31",
+      "labels": {
+        "min_obs_frac": 0.5,
+        "min_excess": 0.1,
+        "hand_max": 15.0,
+        "unreliable_months": []
+      }
+    },
+    "shire": {
+      "model_sha256": "4be8d5c841ad2f426f51bd0b94b72110e524a32708799dba0719f638592d7de2",
+      "sensor": "s1",
+      "train_period": [
+        "2015-01-31",
+        "2022-09-09"
+      ],
+      "history_inputs": true,
+      "calibration": null,
+      "data_end": "2025-12-31",
+      "labels": {
+        "min_obs_frac": 0.5,
+        "min_excess": 0.1,
+        "hand_max": 15.0,
+        "unreliable_months": []
+      }
+    }
+  }
+}
