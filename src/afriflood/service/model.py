@@ -88,7 +88,16 @@ def train_basin(
     tr = [(0, int(d)) for d in per["train"][::stride]]
     va = [(0, int(d)) for d in per["val"][::stride]]
     states, temps = [], []
+    out_dir.mkdir(parents=True, exist_ok=True)
     for seed in seeds:
+        # each finished member is checkpointed: an interrupted run resumes here
+        ck = out_dir / f".member-{sensor}-s{seed}-e{epochs}-k{stride}.pt"
+        if ck.exists():
+            saved = torch.load(ck, map_location="cpu", weights_only=True)
+            states.append(saved["state"])
+            temps.append(float(saved["temperature"]))
+            log(f"  seed {seed}: resumed from checkpoint")
+            continue
         torch.manual_seed(seed)
         net = AfriFloodNet()
         cfg = TrainConfig(epochs=epochs, seed=seed, label_policy="observed", patience=2)
@@ -97,6 +106,7 @@ def train_basin(
         )
         states.append({k: v.cpu() for k, v in t.model.state_dict().items()})
         temps.append(float(t.temperature))
+        torch.save({"state": states[-1], "temperature": temps[-1]}, ck)
         log(f"  seed {seed}: temperature {t.temperature:.3f}")
     model = ForecastModel(states, temps, sensor=sensor)
     test_metrics = evaluate(model, basin, per["test"][::3])
@@ -119,6 +129,8 @@ def train_basin(
     torch.save({"states": states, "temperatures": temps, "sensor": sensor}, tmp)
     tmp.replace(out_dir / "model.pt")
     (out_dir / "card.json").write_text(json.dumps(asdict(card), indent=2))
+    for ck in out_dir.glob(".member-*.pt"):  # the ensemble file now holds them all
+        ck.unlink()
     return card
 
 
