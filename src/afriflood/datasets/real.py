@@ -279,12 +279,14 @@ def build_real_cube(
     hand_max: float | None = 15.0,
     max_false_alarm: float | None = 0.01,
     region_name: str | None = None,
+    unreliable_months: tuple[int, ...] | None = None,
 ) -> FloodCube:
     """Assemble a one-region real :class:`FloodCube` from an EE extraction.
 
     Calendar months whose sensor-only false-alarm estimate
     (:func:`false_alarm_by_month`) exceeds ``max_false_alarm`` are treated as
-    unobserved for that sensor.
+    unobserved for that sensor. ``unreliable_months`` (1-12) pins that list
+    instead, e.g. to process new data exactly like a frozen model's data.
     """
     if sensor not in SENSORS:
         raise ValueError(f"sensor must be one of {SENSORS}")
@@ -296,11 +298,12 @@ def build_real_cube(
     hand = height_above_drainage(s["cond_dem_min"], receiver)
     kw = dict(min_obs_frac=min_obs_frac, min_excess=min_excess)
     fa = false_alarm_by_month(raw, sensor, hand=hand, **kw)
-    bad = (
-        ()
-        if max_false_alarm is None
-        else tuple(int(m) + 1 for m in np.flatnonzero(fa > max_false_alarm))
-    )
+    if unreliable_months is not None:
+        bad = tuple(int(m) for m in unreliable_months)
+    elif max_false_alarm is None:
+        bad = ()
+    else:
+        bad = tuple(int(m) + 1 for m in np.flatnonzero(fa > max_false_alarm))
     flood, obs = daily_labels(
         raw, sensor, unreliable_months=bad, hand=hand, hand_max=hand_max, **kw
     )

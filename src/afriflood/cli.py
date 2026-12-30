@@ -257,6 +257,74 @@ def cmd_calibrate(args) -> int:
     return 0
 
 
+def _print_assessment(a: dict) -> None:
+    b = a["future_blindness"]
+    verdict = "PASS" if b["passed"] else "FAIL"
+    print(f"future blindness: {verdict} on {b['issue_days_checked']} issue days")
+    for h, r in a["horizons"].items():
+        if "scores" not in r:
+            print(f"{h}: no observed flood, no score")
+            continue
+        s, c = r["scores"], r["calibration"]
+        print(
+            f"{h}: ECE {c['ece']:.3f}, observed rate inside the range in "
+            f"{c['bins_inside_ensemble_range']} bins"
+        )
+        for n in ("model", "climatology", "persistence"):
+            lo, hi = s[n]["pr_auc_ci"]
+            print(f"    {n:12} PR-AUC {s[n]['pr_auc']:.3f} [{lo:.3f}, {hi:.3f}]")
+        for n in ("climatology", "persistence"):
+            dd = s[f"model_minus_{n}"]
+            pr, bs = dd["pr_auc_ci"], dd["bss_ci"]
+            print(
+                f"    model - {n:12} PR-AUC [{pr[0]:+.3f}, {pr[1]:+.3f}]  "
+                f"BSS [{bs[0]:+.3f}, {bs[1]:+.3f}]"
+            )
+
+
+def cmd_freeze(args) -> int:
+    from afriflood.service.blind import freeze
+
+    out = Path(args.out)
+    if out.exists():
+        sys.exit(f"{out} exists: a freeze is never overwritten")
+    m = freeze(_store(args), args.basins, args.year)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(m, indent=2))
+    print(f"froze {', '.join(args.basins)} for a blind test on {args.year}: {out}")
+    print("commit and push it now, before extracting any data of that year")
+    return 0
+
+
+def cmd_blindtest(args) -> int:
+    from afriflood.service.blind import blind_test
+
+    manifest = json.loads(Path(args.manifest).read_text())
+    store = _store(args)
+    out = Path(args.out or f"runs/blind_{manifest['year']}")
+    basins = args.basins or list(manifest["basins"])
+    for b in basins:
+        try:
+            r = blind_test(
+                store,
+                manifest,
+                b,
+                Path(args.raw),
+                Path(args.new_raw),
+                out,
+                n_boot=args.boot,
+                log=lambda m: print(m, flush=True),
+            )
+        except (FileExistsError, ValueError, FileNotFoundError) as error:
+            sys.exit(str(error))
+        print(
+            f"== {b}, {r['period'][0]}..{r['period'][1]}, {r['issue_days']} issue days"
+        )
+        _print_assessment(r)
+    print(f"results: {out}")
+    return 0
+
+
 def cmd_audit(args) -> int:
     from afriflood.service.audit import audit_basin
 
@@ -269,23 +337,7 @@ def cmd_audit(args) -> int:
     a = audit_basin(
         store.get(args.basin), d, n_boot=args.boot, log=lambda m: print(m, flush=True)
     )
-    b = a["future_blindness"]
-    print(
-        f"future blindness: {'PASS' if b['passed'] else 'FAIL'} on {b['issue_days_checked']} issue days"
-    )
-    for h, r in a["horizons"].items():
-        s, c = r["scores"], r["calibration"]
-        print(
-            f"{h}: ECE {c['ece']:.3f}, observed rate inside ensemble range in {c['bins_inside_ensemble_range']} bins"
-        )
-        for n in ("model", "climatology", "persistence"):
-            lo, hi = s[n]["pr_auc_ci"]
-            print(f"    {n:12} PR-AUC {s[n]['pr_auc']:.3f} [{lo:.3f}, {hi:.3f}]")
-        for n in ("climatology", "persistence"):
-            dd = s[f"model_minus_{n}"]
-            print(
-                f"    model - {n:12} PR-AUC [{dd['pr_auc_ci'][0]:+.3f}, {dd['pr_auc_ci'][1]:+.3f}]  BSS [{dd['bss_ci'][0]:+.3f}, {dd['bss_ci'][1]:+.3f}]"
-            )
+    _print_assessment(a)
     print(f"written: {d / 'audit.json'} ({a['seconds']:.0f}s)")
     return 0
 
@@ -582,6 +634,29 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p.add_argument("--basin", required=True)
     p.set_defaults(fn=cmd_evaluate)
+
+    p = sub.add_parser(
+        "freeze",
+        parents=[common],
+        help="fix models and scoring rules before a blind test on a new year",
+    )
+    p.add_argument("--basins", nargs="+", required=True)
+    p.add_argument("--year", type=int, required=True)
+    p.add_argument("--out", required=True, help="manifest JSON to commit")
+    p.set_defaults(fn=cmd_freeze)
+
+    p = sub.add_parser(
+        "blindtest",
+        parents=[common],
+        help="score frozen models once on the new year of a freeze manifest",
+    )
+    p.add_argument("--manifest", required=True)
+    p.add_argument("--new-raw", required=True, help="extraction of the new year")
+    p.add_argument("--raw", default="data/raw/ee", help="frozen extraction")
+    p.add_argument("--basins", nargs="+")
+    p.add_argument("--out", help="default runs/blind_<year>")
+    p.add_argument("--boot", type=int, default=1000)
+    p.set_defaults(fn=cmd_blindtest)
 
     p = sub.add_parser(
         "calibrate",

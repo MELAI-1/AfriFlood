@@ -166,27 +166,29 @@ def calibration(p, lo, hi, y, bins: int = 10) -> dict:
     }
 
 
-def audit_basin(
-    basin: Basin, model_dir: Path, n_blind: int = 12, n_boot: int = 200, log=print
+def assess(
+    model: ForecastModel,
+    basin,
+    days: np.ndarray,
+    ref: Baselines,
+    n_blind: int = 12,
+    n_boot: int = 200,
+    log=print,
 ) -> dict:
-    t0 = time.time()
-    model = ForecastModel.load(model_dir / "model.pt")
+    """Look-ahead check, calibration and paired score intervals on ``days``.
+
+    ``basin`` needs ``cube(sensor)`` and ``date_of(day)``; ``ref`` holds the
+    reference forecasts fitted on the training period."""
     cube = basin.cube(model.sensor)
-    per = split_days(basin)
-    test = per["test"][::3]
     log("future blindness…")
-    pick = np.linspace(0, len(test) - 1, n_blind).astype(int)
-    blind = future_blindness(model, basin, test[pick])
-    log(
-        f"  max difference {blind['max_abs_difference']:.2e} -> {'PASS' if blind['passed'] else 'FAIL'}"
-    )
-    ref = Baselines.fit(cube, per["train"], [basin.date_of(d) for d in per["train"]])
+    pick = np.unique(np.linspace(0, len(days) - 1, n_blind).astype(int))
+    blind = future_blindness(model, basin, days[pick])
+    verdict = "PASS" if blind["passed"] else "FAIL"
+    log(f"  max difference {blind['max_abs_difference']:.2e} -> {verdict}")
     k = len(HORIZONS)
-    acc = {
-        n: [[] for _ in range(k)]
-        for n in ("model", "lower", "upper", "climatology", "persistence", "y", "block")
-    }
-    for d in test:
+    names = ("model", "lower", "upper", "climatology", "persistence", "y", "block")
+    acc = {n: [[] for _ in range(k)] for n in names}
+    for d in days:
         d = int(d)
         fc = model.predict(basin, d)
         rf = ref.predict(cube, d, basin.date_of(d).month - 1)
@@ -201,12 +203,11 @@ def audit_basin(
             acc["y"][i].append(lab["y_obs"][i][m])
             acc["block"][i].append(np.full(int(m.sum()), d // BLOCK_DAYS))
     out = {
-        "basin": basin.id,
-        "test_period": [
-            basin.date_of(test[0]).isoformat(),
-            basin.date_of(test[-1]).isoformat(),
+        "issue_days": len(days),
+        "period": [
+            basin.date_of(days[0]).isoformat(),
+            basin.date_of(days[-1]).isoformat(),
         ],
-        "audited_at": datetime.now(UTC).isoformat(timespec="seconds"),
         "future_blindness": blind,
         "horizons": {},
     }
@@ -214,9 +215,13 @@ def audit_basin(
         cat = {n: np.concatenate(v[i]) for n, v in acc.items()}
         y = cat["y"]
         if y.sum() == 0:
+            out["horizons"][f"{h}d"] = {"n": int(len(y)), "positives": 0}
             continue
         log(f"{h}-day: calibration and bootstrap…")
         out["horizons"][f"{h}d"] = {
+            "n": int(len(y)),
+            "positives": int(y.sum()),
+            "base_rate": float(y.mean()),
             "calibration": calibration(cat["model"], cat["lower"], cat["upper"], y),
             "scores": paired_bootstrap(
                 {n: cat[n] for n in ("model", "climatology", "persistence")},
@@ -225,6 +230,23 @@ def audit_basin(
                 n_boot=n_boot,
             ),
         }
+    return out
+
+
+def audit_basin(
+    basin: Basin, model_dir: Path, n_blind: int = 12, n_boot: int = 200, log=print
+) -> dict:
+    t0 = time.time()
+    model = ForecastModel.load(model_dir / "model.pt")
+    cube = basin.cube(model.sensor)
+    per = split_days(basin)
+    ref = Baselines.fit(cube, per["train"], [basin.date_of(d) for d in per["train"]])
+    out = {
+        "basin": basin.id,
+        "audited_at": datetime.now(UTC).isoformat(timespec="seconds"),
+    }
+    out |= assess(model, basin, per["test"][::3], ref, n_blind, n_boot, log)
+    out["test_period"] = out.pop("period")
     out["seconds"] = round(time.time() - t0, 1)
     (model_dir / "audit.json").write_text(json.dumps(out, indent=2))
     return out
