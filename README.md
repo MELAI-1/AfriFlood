@@ -162,6 +162,15 @@ lead time.
   Cells where the three members disagree do carry 20–50× the error, so the
   spread is informative but not yet a calibrated interval.
 
+A recalibration fitted on the validation year (`afriflood calibrate`: an
+isotonic map plus a block-bootstrap band) helped on the Ubangi (3-day Brier
+skill 0.82 → 0.83). It did not carry over elsewhere. The Bénoué was
+over-corrected, because its validation year was calmer than the 2024 floods.
+On the Lower Shire, 1-day Brier skill fell from 0.38 to 0.30. One year is too
+little to learn calibration, so the app serves uncalibrated probabilities and
+the option stays experimental. Calibrating from several held-out years is the
+next step.
+
 ```bash
 afriflood demo          # synthetic basin + small model + web app: http://127.0.0.1:8000
 ```

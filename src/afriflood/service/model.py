@@ -38,6 +38,7 @@ from afriflood.datasets.cube import (
 )
 from afriflood.models.hazard import AfriFloodNet
 from afriflood.service.baselines import N_HISTORY, Baselines, history_channels
+from afriflood.service.calibrate import apply_calibration, calibrate_model
 from afriflood.service.store import Basin
 from afriflood.training import TrainConfig, Trainer
 
@@ -57,12 +58,22 @@ class ModelCard:
     train_seconds: float
     library_version: str
     history_inputs: bool = True
+    calibration: str | None = None
     note: str = (
         "Hindcast on historical dates from past rainfall, terrain, the last "
         "satellite image and each cell's flood climatology; scored against "
         "observed (masked) labels of one sensor. Research output, not an "
         "official warning."
     )
+
+
+# Off by default: fitted on the single validation year it did not carry over to
+# the test years (Lower Shire 1-day Brier skill 0.375 -> 0.298, Bénoué
+# over-corrected); see README "Is the uncertainty honest?".
+CALIBRATION = (
+    "isotonic map fitted on the validation period; range = 95% block-bootstrap "
+    "band of that map, widened by the ensemble spread"
+)
 
 
 def split_days(basin: Basin) -> dict[str, np.ndarray]:
@@ -89,6 +100,7 @@ def train_basin(
     epochs: int = 5,
     stride: int = 4,
     history: bool = True,
+    calibrate: bool = False,
     log=print,
 ) -> ModelCard:
     """Train the ensemble for one basin and write ``model.pt`` + ``card.json``.
@@ -134,6 +146,9 @@ def train_basin(
         torch.save({"state": states[-1], "temperature": temps[-1]}, ck)
         log(f"  seed {seed}: temperature {t.temperature:.3f}")
     model = ForecastModel(states, temps, sensor=sensor, clim=clim)
+    if calibrate:
+        log("  recalibrating on the validation period…")
+        calibrate_model(model, basin, per["val"])
     test_metrics = evaluate(model, basin, per["test"][::3], ref=ref)
     card = ModelCard(
         basin=basin.id,
@@ -149,11 +164,10 @@ def train_basin(
         train_seconds=round(time.time() - t0, 1),
         library_version=__version__,
         history_inputs=history,
+        calibration=CALIBRATION if calibrate else None,
     )
     out_dir.mkdir(parents=True, exist_ok=True)
-    tmp = out_dir / ".model.pt.tmp"
-    torch.save(model.checkpoint(), tmp)
-    tmp.replace(out_dir / "model.pt")
+    model.save(out_dir / "model.pt")
     (out_dir / "card.json").write_text(json.dumps(asdict(card), indent=2))
     for ck in out_dir.glob(".member-*.pt"):  # the ensemble file now holds them all
         ck.unlink()
@@ -225,6 +239,19 @@ def evaluate(
     return out
 
 
+def recalibrate(basin: Basin, model_dir: Path, log=print) -> dict:
+    """Fit the validation-period calibration of a trained model, save it, rescore."""
+    model = ForecastModel.load(model_dir / "model.pt")
+    t0 = time.time()
+    calibrate_model(model, basin, split_days(basin)["val"])
+    model.save(model_dir / "model.pt")
+    log(f"calibrated {basin.id} in {time.time() - t0:.0f}s")
+    card = json.loads((model_dir / "card.json").read_text())
+    card["calibration"] = CALIBRATION
+    (model_dir / "card.json").write_text(json.dumps(card, indent=2))
+    return rescore(basin, model_dir, log=log)
+
+
 def rescore(basin: Basin, model_dir: Path, log=print) -> dict:
     """Recompute ``card.json`` test metrics (with baselines) for a trained model."""
     card = json.loads((model_dir / "card.json").read_text())
@@ -271,9 +298,11 @@ class ForecastModel:
         temperatures: list[float],
         sensor: str = "s1",
         clim: np.ndarray | None = None,
+        calib: np.ndarray | None = None,
     ):
         self.sensor = sensor
         self.clim = clim
+        self.calib = calib  # (3 horizons, [map, lower, upper], GRID), see calibrate
         self.states, self.temperatures = states, temperatures
         self.nets = []
         for st, t in zip(states, temperatures, strict=True):
@@ -287,22 +316,38 @@ class ForecastModel:
         ck["sensor"] = self.sensor
         if self.clim is not None:
             ck["clim"] = torch.from_numpy(self.clim)
+        if self.calib is not None:
+            ck["calib"] = torch.from_numpy(self.calib)
         return ck
+
+    def save(self, path: Path) -> None:
+        tmp = path.with_name(f".{path.name}.tmp")
+        torch.save(self.checkpoint(), tmp)
+        tmp.replace(path)
 
     @classmethod
     def load(cls, path: Path) -> ForecastModel:
         ck = torch.load(path, map_location="cpu", weights_only=True)
         clim = ck["clim"].numpy() if "clim" in ck else None
-        return cls(ck["states"], ck["temperatures"], ck.get("sensor", "s1"), clim)
+        calib = ck["calib"].numpy() if "calib" in ck else None
+        return cls(
+            ck["states"], ck["temperatures"], ck.get("sensor", "s1"), clim, calib
+        )
 
     @torch.no_grad()
     def predict(
-        self, basin: Basin, day: int, cube: FloodCube | None = None
+        self,
+        basin: Basin,
+        day: int,
+        cube: FloodCube | None = None,
+        raw: bool = False,
     ) -> dict[str, np.ndarray]:
         """``mean``, ``lower``, ``upper`` probabilities, each ``(3, H, W)``.
 
-        ``cube`` overrides the basin's data (the leakage audit passes one that
-        ends on the issue day)."""
+        Recalibrated when the model has a calibration (``raw=True`` skips it);
+        ``lower``/``upper`` are then the calibration band widened by the members'
+        spread, otherwise the members' min-max. ``cube`` overrides the basin's
+        data (the leakage audit passes one that ends on the issue day)."""
         cube = basin.cube(self.sensor) if cube is None else cube
         x = build_inputs(cube, 0, day)
         if self.clim is not None:
@@ -313,4 +358,6 @@ class ForecastModel:
         ps = np.stack(
             [torch.sigmoid(net(x, rec) / t)[0].numpy() for net, t in self.nets]
         )
+        if self.calib is not None and not raw:
+            return apply_calibration(self.calib, ps)
         return {"mean": ps.mean(0), "lower": ps.min(0), "upper": ps.max(0)}

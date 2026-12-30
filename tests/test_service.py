@@ -202,3 +202,18 @@ def test_audit_detects_a_model_that_reads_the_future(env) -> None:
 
     cheat = Cheater(model.states, model.temperatures, model.sensor, model.clim)
     assert not future_blindness(cheat, b, days)["passed"]
+
+
+def test_calibrated_model_round_trip(env, tmp_path) -> None:
+    b = BasinStore(env).get(DEMO_ID)
+    card = train_basin(
+        b, tmp_path / "cal", epochs=1, stride=6, calibrate=True, log=lambda m: None
+    )
+    assert card.calibration
+    m = ForecastModel.load(tmp_path / "cal" / "model.pt")
+    assert m.calib is not None and m.calib.shape[:2] == (3, 3)
+    day = int(b.cube().valid_issue_days()[-1])
+    out, raw = m.predict(b, day), m.predict(b, day, raw=True)
+    assert np.all(out["lower"] <= out["mean"] + 1e-6)
+    assert np.all(out["mean"] <= out["upper"] + 1e-6)
+    assert not np.allclose(out["mean"], raw["mean"])

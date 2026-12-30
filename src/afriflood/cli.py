@@ -243,6 +243,20 @@ def _print_scores(test_metrics: dict) -> None:
         print(f"{'':5} {'base rate':12} {m['base_rate']:7.3f}")
 
 
+def cmd_calibrate(args) -> int:
+    from afriflood.service.model import recalibrate
+
+    store = _store(args)
+    d = store.settings.model_dir / args.basin
+    if not (d / "model.pt").exists():
+        sys.exit(
+            f"{args.basin}: no model yet; run: afriflood train --basin {args.basin}"
+        )
+    card = recalibrate(store.get(args.basin), d, log=lambda m: print(m, flush=True))
+    _print_scores(card["test_metrics"])
+    return 0
+
+
 def cmd_audit(args) -> int:
     from afriflood.service.audit import audit_basin
 
@@ -568,6 +582,14 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p.add_argument("--basin", required=True)
     p.set_defaults(fn=cmd_evaluate)
+
+    p = sub.add_parser(
+        "calibrate",
+        parents=[common],
+        help="recalibrate on the validation period (experimental: one year)",
+    )
+    p.add_argument("--basin", required=True)
+    p.set_defaults(fn=cmd_calibrate)
 
     p = sub.add_parser(
         "audit",
