@@ -31,6 +31,7 @@ from afriflood.datasets.cube import (
     window_labels,
 )
 from afriflood.models.hazard import AfriFloodNet
+from afriflood.service.baselines import Baselines
 from afriflood.service.store import Basin
 from afriflood.training import TrainConfig, Trainer
 
@@ -109,7 +110,7 @@ def train_basin(
         torch.save({"state": states[-1], "temperature": temps[-1]}, ck)
         log(f"  seed {seed}: temperature {t.temperature:.3f}")
     model = ForecastModel(states, temps, sensor=sensor)
-    test_metrics = evaluate(model, basin, per["test"][::3])
+    test_metrics = evaluate(model, basin, per["test"][::3], per["train"])
     card = ModelCard(
         basin=basin.id,
         sensor=sensor,
@@ -134,36 +135,84 @@ def train_basin(
     return card
 
 
-def evaluate(model: ForecastModel, basin: Basin, days: np.ndarray) -> dict:
-    """PR-AUC, Brier and climatological base rate on observed labels, per horizon."""
+def _scores(p: np.ndarray, y: np.ndarray) -> dict:
+    base = float(y.mean())
+    bs = metrics.brier(p, y)
+    return {
+        "pr_auc": float(metrics.average_precision(p, y)),
+        "roc_auc": float(metrics.roc_auc(p, y)),
+        "brier": float(bs),
+        "brier_skill_vs_base_rate": float(1 - bs / (base * (1 - base))),
+    }
+
+
+def evaluate(
+    model: ForecastModel,
+    basin: Basin,
+    days: np.ndarray,
+    train_days: np.ndarray | None = None,
+) -> dict:
+    """Scores per horizon on observed labels, for the model and, when
+    ``train_days`` are given, for climatology and persistence fitted on them.
+
+    Every forecast is scored on exactly the same observed cells.
+    """
     cube = basin.cube(model.sensor)
-    ps, ys = [[] for _ in HORIZONS], [[] for _ in HORIZONS]
+    month = lambda d: basin.date_of(int(d)).month - 1  # noqa: E731
+    ref = None
+    if train_days is not None and len(train_days):
+        ref = Baselines.fit(cube, train_days, np.array([month(d) for d in train_days]))
+    names = ["model"] + ([] if ref is None else ["climatology", "persistence"])
+    ps = {n: [[] for _ in HORIZONS] for n in names}
+    ys = [[] for _ in HORIZONS]
     for d in days:
-        p = model.predict(basin, int(d))["mean"]
+        fc = {"model": model.predict(basin, int(d))["mean"]}
+        if ref is not None:
+            fc |= ref.predict(cube, int(d), month(d))
         lab = window_labels(cube, 0, int(d))
         for k in range(len(HORIZONS)):
             m = lab["m_obs"][k] > 0
-            ps[k].append(p[k][m])
             ys[k].append(lab["y_obs"][k][m])
+            for n in names:
+                ps[n][k].append(fc[n][k][m])
     out = {}
     for k, h in enumerate(HORIZONS):
-        p, y = np.concatenate(ps[k]), np.concatenate(ys[k])
+        y = np.concatenate(ys[k])
         if len(y) == 0 or y.sum() == 0:
             out[f"{h}d"] = {"n": int(len(y)), "positives": int(y.sum())}
             continue
-        base = float(y.mean())
-        out[f"{h}d"] = {
+        p = np.concatenate(ps["model"][k])
+        row = {
             "n": int(len(y)),
             "positives": int(y.sum()),
-            "base_rate": base,
-            "pr_auc": float(metrics.average_precision(p, y)),
-            "roc_auc": float(metrics.roc_auc(p, y)),
-            "brier": float(metrics.brier(p, y)),
-            "brier_skill_vs_base_rate": float(
-                1 - metrics.brier(p, y) / (base * (1 - base))
-            ),
+            "base_rate": float(y.mean()),
         }
+        row |= _scores(p, y)
+        if ref is not None:
+            row["baselines"] = {
+                n: _scores(np.concatenate(ps[n][k]), y)
+                for n in ("climatology", "persistence")
+            }
+            bc = row["baselines"]["climatology"]["brier"]
+            row["brier_skill_vs_climatology"] = float(1 - row["brier"] / bc)
+        out[f"{h}d"] = row
     return out
+
+
+def rescore(basin: Basin, model_dir: Path, log=print) -> dict:
+    """Recompute ``card.json`` test metrics (with baselines) for a trained model."""
+    card = json.loads((model_dir / "card.json").read_text())
+    model = ForecastModel.load(model_dir / "model.pt")
+    per = split_days(basin)
+    t0 = time.time()
+    card["test_metrics"] = evaluate(model, basin, per["test"][::3], per["train"])
+    card["scored_at"] = datetime.now(UTC).isoformat(timespec="seconds")
+    card["library_version"] = __version__
+    tmp = model_dir / ".card.json.tmp"
+    tmp.write_text(json.dumps(card, indent=2))
+    tmp.replace(model_dir / "card.json")
+    log(f"rescored {basin.id} in {time.time() - t0:.0f}s")
+    return card
 
 
 class ForecastModel:

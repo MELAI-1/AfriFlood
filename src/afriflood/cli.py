@@ -220,16 +220,40 @@ def cmd_train(args) -> int:
         stride=args.stride,
         log=lambda m: print(m, flush=True),
     )
-    m = card.test_metrics.get("3d", {})
     span = f"test {card.test_period[0]}..{card.test_period[1]}"
-    if "pr_auc" in m:
-        score = f"PR-AUC(3d) {m['pr_auc']:.3f} vs base rate {m['base_rate']:.3f}"
-    else:
-        score = (
-            "no observed flood in the test period, so no skill score (more years help)"
-        )
-    print(f"done in {card.train_seconds / 60:.1f} min · {span} · {score}")
+    print(f"done in {card.train_seconds / 60:.1f} min · {span}")
+    _print_scores(card.test_metrics)
     print(f"model: {store.settings.model_dir / args.basin / 'model.pt'}")
+    return 0
+
+
+def _print_scores(test_metrics: dict) -> None:
+    """One line per horizon: the model against the reference forecasts."""
+    print(f"{'lead':5} {'':12} {'PR-AUC':>7} {'Brier skill':>12}")
+    for h, m in test_metrics.items():
+        if "pr_auc" not in m:
+            print(f"{h:5} no observed flood in the test period, so no score")
+            continue
+        rows = {"model": m, **m.get("baselines", {})}
+        for name, r in rows.items():
+            lead = h if name == "model" else ""
+            bss = r["brier_skill_vs_base_rate"]
+            print(f"{lead:5} {name:12} {r['pr_auc']:7.3f} {bss:12.2f}")
+        print(f"{'':5} {'base rate':12} {m['base_rate']:7.3f}")
+
+
+def cmd_evaluate(args) -> int:
+    from afriflood.service.model import rescore
+
+    store = _store(args)
+    d = store.settings.model_dir / args.basin
+    if not (d / "model.pt").exists():
+        sys.exit(
+            f"{args.basin}: no model yet; run: afriflood train --basin {args.basin}"
+        )
+    card = rescore(store.get(args.basin), d, log=lambda m: print(m, flush=True))
+    print(f"test {card['test_period'][0]}..{card['test_period'][1]}")
+    _print_scores(card["test_metrics"])
     return 0
 
 
@@ -497,6 +521,14 @@ def build_parser() -> argparse.ArgumentParser:
         help="train even where radar labels are unreliable",
     )
     p.set_defaults(fn=cmd_train)
+
+    p = sub.add_parser(
+        "evaluate",
+        parents=[common],
+        help="score a trained model against climatology and persistence",
+    )
+    p.add_argument("--basin", required=True)
+    p.set_defaults(fn=cmd_evaluate)
 
     p = sub.add_parser("forecast", parents=[common], help="hindcast one issue date")
     p.add_argument("--basin", required=True)

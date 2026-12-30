@@ -122,3 +122,47 @@ def test_cli_forecast_writes_a_valid_artifact(env, tmp_path, capsys) -> None:
     art = ForecastArtifact.model_validate_json(out.read_text())
     assert len(art.forecasts[0].cells) == 24 * 24
     assert "7-day window" in capsys.readouterr().out
+
+
+def test_persistence_reads_the_last_image_only() -> None:
+    from afriflood.datasets.cube import FloodCube
+    from afriflood.service.baselines import LOOKBACK, last_observed
+
+    T, H, W = 40, 1, 3
+    flood = np.zeros((1, T, H, W), np.uint8)
+    obs = np.zeros((1, T, H, W), bool)
+    obs[0, 30, 0, :2] = True  # cells 0 and 1 seen on day 30
+    flood[0, 30, 0, :2] = 1  # both flooded then
+    obs[0, 35, 0, 0] = True  # cell 0 seen dry later: the last image wins
+    flood[0, 38, 0, 2] = 1  # cell 2 "flooded" but never observed: unknown
+    cube = FloodCube.__new__(FloodCube)
+    cube.flood, cube.obs_mask = flood, obs
+    st = last_observed(cube, 39)
+    assert st[0].tolist() == [1, 2, 0]
+    assert LOOKBACK >= 7
+
+
+def test_model_card_has_reference_forecasts(env, capsys) -> None:
+    card = json.loads((env.model_dir / DEMO_ID / "card.json").read_text())
+    scored = [m for m in card["test_metrics"].values() if "pr_auc" in m]
+    assert scored, "the demo test period should contain observed floods"
+    for m in scored:
+        for name in ("climatology", "persistence"):
+            r = m["baselines"][name]
+            assert 0 <= r["pr_auc"] <= 1 and r["brier"] >= 0
+        assert "brier_skill_vs_climatology" in m
+    main(
+        [
+            "evaluate",
+            "--basin",
+            DEMO_ID,
+            "--models",
+            str(env.model_dir),
+            "--data",
+            str(env.data_dir),
+            "--cache",
+            str(env.cache_dir),
+        ]
+    )
+    out = capsys.readouterr().out
+    assert "climatology" in out and "persistence" in out

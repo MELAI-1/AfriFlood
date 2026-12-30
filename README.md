@@ -122,9 +122,20 @@ see where clouds hid the ground.
   Every view has a shareable link: <code>#basin/date/horizon/layers</code>.</sub>
 </p>
 
-On the Bénoué the 3-seed model trained by `afriflood train` reaches PR-AUC 0.34 at the
-3-day horizon on 2023–2025, against a base rate of 0.026. Its Brier skill over the
-base rate is 0.18. Scores are measured on radar-observed cells only.
+**The current model does not yet beat simple reference forecasts.** `afriflood train`
+and `afriflood evaluate` score it on 2023–2025, on radar-observed cells only,
+against climatology (how often each cell flooded in that month in 2015–2022) and
+persistence (the last radar image). PR-AUC at 3 days:
+
+| Basin | Model | Climatology | Persistence | Base rate |
+|---|---|---|---|---|
+| Bénoué | 0.34 | **0.78** | 0.67 | 0.026 |
+| Ubangi | 0.46 | **0.88** | 0.80 | 0.010 |
+| Lower Shire | 0.21 | **0.56** | 0.51 | 0.011 |
+
+The model only sees the last 3 days of observations and no per-cell flood history,
+which is exactly what the references exploit. Closing this gap is the next
+modelling step. The app shows the same comparison for each basin and lead time.
 
 ```bash
 afriflood demo          # synthetic basin + small model + web app: http://127.0.0.1:8000

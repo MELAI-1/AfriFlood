@@ -21,6 +21,14 @@ const I18N = {
     bias_txt: (b) => `In dry weather the optical satellite sees <b>${pct(b.s2_obs_dry)}</b> of the basin; after heavy rain only <b>${pct(b.s2_obs_heavy)}</b> (radar: <b>${pct(b.s1_obs_heavy)}</b>).`,
     bias_miss: (b) => `Of the floods radar detects after heavy rain, the optical satellite misses <b>${pct(b.s2_unobs_of_s1_floods_heavy)}</b> behind clouds. Treating "not seen" as "dry" erases <b>${pct(b.naive_false_negative_season)}</b> of flood-season floods.`,
     model_h: "Model", trained: "trained", test: "test period", prauc: "PR-AUC (3-day)", base: "base rate",
+    vs_h: (h) => `Skill at ${h} day${h > 1 ? "s" : ""}, test period`, vs_model: "this model", vs_clim: "climatology",
+    vs_pers: "persistence", vs_chance: "chance", vs_bss: "Brier skill",
+    vs_help: "PR-AUC: how well flooded cells are ranked above dry ones (1 = perfect; chance = share of flooded cells). Brier skill: how good the probabilities are (0 = no better than the base rate). Climatology = how often each cell flooded in that month in the training years; persistence = the last satellite image.",
+    vs_win: "Beats both reference forecasts at this lead.",
+    vs_lose: (n) => n.length > 1
+      ? "Both simple references do at least as well at this lead: the model adds no skill here yet."
+      : `${n[0][0].toUpperCase() + n[0].slice(1)} does at least as well at this lead: the model adds no skill over it yet.`,
+    vs_none: "Reference forecasts not computed yet: run afriflood evaluate.",
     seeds: "ensemble members", sensor: "trained on",
     excluded_warn: "Radar labels are unreliable in this basin: treat forecasts and radar layers as illustrative only.",
     loading: "Loading…", err: "Could not load", synthetic: "synthetic demo",
@@ -45,6 +53,14 @@ const I18N = {
     bias_txt: (b) => `Par temps sec, le satellite optique voit <b>${pct(b.s2_obs_dry)}</b> du bassin ; après de fortes pluies, seulement <b>${pct(b.s2_obs_heavy)}</b> (radar : <b>${pct(b.s1_obs_heavy)}</b>).`,
     bias_miss: (b) => `Parmi les crues que le radar détecte après de fortes pluies, l’optique en manque <b>${pct(b.s2_unobs_of_s1_floods_heavy)}</b> sous les nuages. Traiter « non vu » comme « sec » efface <b>${pct(b.naive_false_negative_season)}</b> des crues de saison.`,
     model_h: "Modèle", trained: "entraîné le", test: "période de test", prauc: "PR-AUC (3 jours)", base: "taux de base",
+    vs_h: (h) => `Performance à ${h} jour${h > 1 ? "s" : ""}, période de test`, vs_model: "ce modèle", vs_clim: "climatologie",
+    vs_pers: "persistance", vs_chance: "hasard", vs_bss: "score Brier",
+    vs_help: "PR-AUC : à quel point les cellules inondées sont classées au-dessus des sèches (1 = parfait ; hasard = part de cellules inondées). Score Brier : qualité des probabilités (0 = pas mieux que le taux de base). Climatologie = fréquence d'inondation de chaque cellule ce mois-là pendant les années d'entraînement ; persistance = la dernière image satellite.",
+    vs_win: "Fait mieux que les deux prévisions de référence à cette échéance.",
+    vs_lose: (n) => n.length > 1
+      ? "Les deux références simples font au moins aussi bien à cette échéance : le modèle n'apporte pas encore de gain ici."
+      : `La ${n[0]} fait au moins aussi bien à cette échéance : le modèle n'apporte pas encore de gain sur elle.`,
+    vs_none: "Prévisions de référence pas encore calculées : lancez afriflood evaluate.",
     seeds: "membres de l’ensemble", sensor: "entraîné sur",
     excluded_warn: "Les labels radar ne sont pas fiables dans ce bassin : prévisions et couches radar à titre indicatif seulement.",
     loading: "Chargement…", err: "Échec du chargement", synthetic: "démo synthétique",
@@ -122,7 +138,7 @@ function rasterLayer(key, W, H, paint) {
 }
 
 const P_MAX = 0.2;
-const API_V = "2"; // bump when response fields change (responses are browser-cached)
+const API_V = "3"; // bump when response fields change (responses are browser-cached)
 const RAMP = [[207, 227, 251], [31, 122, 224], [11, 61, 145]];
 function rampColor(v) {
   const x = Math.min(1, v) * 2; const k = Math.min(1, Math.floor(x)); const f = x - k;
@@ -304,14 +320,37 @@ function renderBias() {
 function renderModel() {
   const m = state.basin?.model; const el = $("#model");
   if (!m) { el.innerHTML = ""; return; }
-  const k = m.test_metrics?.["3d"] || {};
-  el.innerHTML = `<h2>${t("model_h")}</h2><div class="kv">
-    <span>${t("prauc")}</span><span><b>${k.pr_auc?.toFixed(3) ?? "—"}</b> (${t("base")} ${k.base_rate?.toFixed(3) ?? "—"})</span>
+  el.innerHTML = `<h2>${t("model_h")}</h2>${renderVersus(m.test_metrics?.[`${state.horizon}d`])}<div class="kv">
     <span>${t("test")}</span><span>${m.test_period.join(" → ")}</span>
     <span>${t("sensor")}</span><span>${m.sensor.toUpperCase()}</span>
     <span>${t("seeds")}</span><span>${m.seeds.length}</span>
     <span>${t("trained")}</span><span>${m.trained_at.slice(0, 10)}</span></div>
     <p class="fine">${m.note}</p>`;
+}
+
+/* the model against reference forecasts, for the selected lead time */
+function renderVersus(k) {
+  if (!k || k.pr_auc == null) return "";
+  const ref = k.baselines || {};
+  const rows = [["vs_model", k, "model"]];
+  if (ref.climatology) rows.push(["vs_clim", ref.climatology, "ref"]);
+  if (ref.persistence) rows.push(["vs_pers", ref.persistence, "ref"]);
+  rows.push(["vs_chance", { pr_auc: k.base_rate, brier_skill_vs_base_rate: 0 }, "chance"]);
+  const top = Math.max(...rows.map((r) => r[1].pr_auc));
+  const bar = (r) => `<span class="vs-row ${r[2]}"><span class="vs-name">${t(r[0])}</span>
+      <span class="vs-track"><i style="width:${(100 * r[1].pr_auc / top).toFixed(1)}%"></i></span>
+      <b>${r[1].pr_auc.toFixed(2)}</b><span class="vs-bss">${r[1].brier_skill_vs_base_rate.toFixed(2)}</span></span>`;
+  let verdict = t("vs_none");
+  if (ref.climatology) {
+    const better = Object.entries(ref).filter(([, v]) =>
+      v.pr_auc >= k.pr_auc || v.brier_skill_vs_base_rate >= k.brier_skill_vs_base_rate);
+    verdict = better.length ? t("vs_lose")(better.map(([n]) => t(n === "climatology" ? "vs_clim" : "vs_pers")))
+                            : t("vs_win");
+  }
+  return `<div class="vs" role="table" aria-label="${t("vs_h")(state.horizon)}">
+    <div class="vs-head"><span>${t("vs_h")(state.horizon)}</span><span>PR-AUC</span><span>${t("vs_bss")}</span></div>
+    ${rows.map(bar).join("")}</div><p class="vs-verdict">${verdict}</p>
+    <details class="fine"><summary>?</summary>${t("vs_help")}</details>`;
 }
 
 /* ------------------------------------------------------------------ chart */
@@ -391,7 +430,7 @@ $("#date").addEventListener("change", (e) => e.target.value && setDate(e.target.
 document.querySelectorAll(".seg button").forEach((btn) => btn.addEventListener("click", () => {
   state.horizon = +btn.dataset.h;
   document.querySelectorAll(".seg button").forEach((x) => x.setAttribute("aria-checked", x === btn));
-  drawLayers(); renderStats(); syncHash();
+  drawLayers(); renderStats(); renderModel(); syncHash();
 }));
 document.querySelectorAll("[data-layer]").forEach((cb) => cb.addEventListener("change", () => {
   state.layers[cb.dataset.layer] = cb.checked; drawLayers(); syncHash();
@@ -415,3 +454,16 @@ document.addEventListener("keydown", (e) => {
     if (id && state.basins.some((b) => b.id === id)) openBasin(id, d);
   } catch (e) { toast(`${t("err")}: ${e.message}`, 6000); }
 })();
+
+/* a pasted or edited link on an open page: follow it */
+window.addEventListener("hashchange", () => {
+  const [id, d, h, layers] = location.hash.slice(1).split("/");
+  const b = state.basin;
+  if (b && id === b.id && d === state.date && +h === state.horizon) return; // our own syncHash
+  applyHashView(h, layers);
+  if (b && id === b.id) {
+    if (d && d !== state.date) setDate(d);
+    else { drawLayers(); renderStats(); renderModel(); }
+  } else if (id && state.basins.some((x) => x.id === id)) openBasin(id, d);
+  else if (!id && b) closeBasin();
+});

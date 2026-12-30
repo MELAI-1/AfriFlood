@@ -114,6 +114,22 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .bias, .model { margin-top: 6px; }
 .bias p, .model p { margin: 6px 0; color: var(--ink-2); }
 .bias b, .model b { color: var(--ink); font-variant-numeric: tabular-nums; }
+.vs { display: grid; gap: 5px; font-size: 13px; margin-bottom: 6px; }
+.vs-head, .vs-row { display: grid; grid-template-columns: 84px 1fr 48px 62px; align-items: center; gap: 8px; }
+.vs-head { font-size: 11px; color: var(--muted); }
+.vs-head span:first-child { grid-column: 1 / 3; }
+.vs-head span:not(:first-child) { text-align: right; white-space: nowrap; }
+.vs-name { color: var(--ink-2); }
+.vs-row b, .vs-bss { text-align: right; font-variant-numeric: tabular-nums; }
+.vs-bss { color: var(--ink-2); }
+.vs-track { height: 8px; }
+.vs-track i { display: block; height: 100%; border-radius: 0 4px 4px 0; background: var(--muted); opacity: .45; }
+.vs-row.model .vs-track i { background: var(--water); opacity: 1; }
+.vs-row.model .vs-name { color: var(--ink); font-weight: 600; }
+.vs-row.chance .vs-track i { opacity: .25; }
+.vs-verdict { font-size: 13px; }
+.model details summary { cursor: pointer; display: inline-block; width: 18px; height: 18px; border: 1px solid var(--line); border-radius: 50%; text-align: center; line-height: 16px; list-style: none; }
+.model details summary::-webkit-details-marker { display: none; }
 .kv { display: grid; grid-template-columns: auto auto; gap: 2px 12px; font-size: 13px; }
 .kv span:nth-child(odd) { color: var(--muted); }
 
