@@ -28,7 +28,13 @@ import torch
 import torch.nn.functional as F
 from torch import nn
 
-from afriflood.datasets.cube import HORIZONS, MAX_LEAD, MODALITIES, channel_slices
+from afriflood.datasets.cube import (
+    HORIZONS,
+    MAX_LEAD,
+    MODALITIES,
+    N_CHANNELS,
+    channel_slices,
+)
 
 
 class PixelNorm(nn.Module):
@@ -124,9 +130,15 @@ class AfriFloodNet(nn.Module):
         prior_daily_rate: float = 0.01,
         norm: str = "pixel",
         drop_groups: tuple[str, ...] | list[str] = ("season",),
+        history_channels: int = 0,
     ) -> None:
+        """``history_channels`` > 0 adds a ``history`` input group read from the
+        channels after the standard ``N_CHANNELS`` (e.g. per-cell last observed
+        state and flood climatology); 0 keeps the published architecture."""
         super().__init__()
         self.slices = channel_slices()
+        if history_channels:
+            self.slices["history"] = slice(N_CHANNELS, N_CHANNELS + history_channels)
         self.modality_dropout = modality_dropout
         self.hazard_head = hazard_head
         self.gating = gating
@@ -138,6 +150,8 @@ class AfriFloodNet(nn.Module):
             "recent_obs": MODALITIES["recent_obs"],
             "season": MODALITIES["season"],
         }
+        if history_channels:
+            groups["history"] = history_channels
         unknown = set(drop_groups) - set(groups)
         if unknown:
             raise ValueError(f"unknown input groups {sorted(unknown)}")

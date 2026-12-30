@@ -166,3 +166,19 @@ def test_model_card_has_reference_forecasts(env, capsys) -> None:
     )
     out = capsys.readouterr().out
     assert "climatology" in out and "persistence" in out
+
+
+def test_history_inputs_round_trip_and_ablation(env, tmp_path) -> None:
+    b = BasinStore(env).get(DEMO_ID)
+    with_h = ForecastModel.load(env.model_dir / DEMO_ID / "model.pt")
+    assert with_h.clim is not None and with_h.clim.shape[:2] == (12, 3)
+    card = train_basin(
+        b, tmp_path / "noh", epochs=1, stride=6, history=False, log=lambda m: None
+    )
+    assert card.history_inputs is False
+    no_h = ForecastModel.load(tmp_path / "noh" / "model.pt")
+    assert no_h.clim is None
+    day = int(b.cube().valid_issue_days()[-1])
+    for m in (with_h, no_h):
+        p = m.predict(b, day)["mean"]
+        assert p.shape == (3, *b.cube().shape) and np.all(np.diff(p, axis=0) >= -1e-6)

@@ -218,6 +218,7 @@ def cmd_train(args) -> int:
         seeds=tuple(args.seeds),
         epochs=args.epochs,
         stride=args.stride,
+        history=not args.no_history,
         log=lambda m: print(m, flush=True),
     )
     span = f"test {card.test_period[0]}..{card.test_period[1]}"
@@ -519,6 +520,11 @@ def build_parser() -> argparse.ArgumentParser:
         "--force",
         action="store_true",
         help="train even where radar labels are unreliable",
+    )
+    p.add_argument(
+        "--no-history",
+        action="store_true",
+        help="ablation: no last-image / climatology inputs (earlier model)",
     )
     p.set_defaults(fn=cmd_train)
 

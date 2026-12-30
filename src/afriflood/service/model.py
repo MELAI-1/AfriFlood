@@ -6,9 +6,14 @@ first 70% of issue days train, next 10% validate (early stopping, temperature),
 last 20% test. Several seeds form an ensemble whose spread is reported as the
 interval, labelled ``experimental`` (no coverage validation yet).
 
+By default the nets also read each cell's history: its last satellite image in
+the past 30 days (flooded / dry, and how old) and its flood climatology for the
+issue month, from the training years. Without them the model lost to both
+simple references (climatology, persistence) on every real basin.
+
 No issue-time rainfall forecast archive is wired in yet, so the model forecasts
-from past rainfall, terrain and recent observations only: on historical dates
-this is a *hindcast*, never an official warning.
+from past rainfall, terrain and that history only: on historical dates this is
+a *hindcast*, never an official warning.
 """
 
 from __future__ import annotations
@@ -31,7 +36,7 @@ from afriflood.datasets.cube import (
     window_labels,
 )
 from afriflood.models.hazard import AfriFloodNet
-from afriflood.service.baselines import Baselines
+from afriflood.service.baselines import N_HISTORY, Baselines, history_channels
 from afriflood.service.store import Basin
 from afriflood.training import TrainConfig, Trainer
 
@@ -50,10 +55,12 @@ class ModelCard:
     trained_at: str
     train_seconds: float
     library_version: str
+    history_inputs: bool = True
     note: str = (
-        "Hindcast on historical dates from past rainfall, terrain and recent "
-        "observations; scored against observed (masked) labels of one sensor. "
-        "Research output, not an official warning."
+        "Hindcast on historical dates from past rainfall, terrain, the last "
+        "satellite image and each cell's flood climatology; scored against "
+        "observed (masked) labels of one sensor. Research output, not an "
+        "official warning."
     )
 
 
@@ -80,19 +87,37 @@ def train_basin(
     seeds: tuple[int, ...] = (0,),
     epochs: int = 5,
     stride: int = 4,
+    history: bool = True,
     log=print,
 ) -> ModelCard:
-    """Train the ensemble for one basin and write ``model.pt`` + ``card.json``."""
+    """Train the ensemble for one basin and write ``model.pt`` + ``card.json``.
+
+    ``history`` adds the per-cell last observed state and flood climatology as
+    inputs (:func:`~afriflood.service.baselines.history_channels`); the
+    climatology a training sample sees leaves its own year out.
+    """
     t0 = time.time()
     cube = basin.cube(sensor)
     per = split_days(basin)
-    tr = [(0, int(d)) for d in per["train"][::stride]]
-    va = [(0, int(d)) for d in per["val"][::stride]]
+    # a random 1/stride of the days: a fixed stride aliases with the satellite
+    # revisit (Sentinel-1: 12 days) and would never show some lead times a pass
+    rng = np.random.default_rng(0)
+    tr = [(0, int(d)) for d in per["train"] if rng.random() < 1 / stride]
+    va = [(0, int(d)) for d in per["val"] if rng.random() < 1 / stride]
+    ref = Baselines.fit(cube, per["train"], [basin.date_of(d) for d in per["train"]])
+    clim = ref.climatology() if history else None
+    if history:
+        loo = {y: ref.climatology(exclude_year=y) for y in ref.pos}
+        train_ds = HistoryDataset(cube, tr, basin, loo, clim)
+        val_ds = HistoryDataset(cube, va, basin, {}, clim)
+    else:
+        train_ds, val_ds = FloodTileDataset(cube, tr), FloodTileDataset(cube, va)
     states, temps = [], []
     out_dir.mkdir(parents=True, exist_ok=True)
+    tag = f"{sensor}-e{epochs}-k{stride}-h{int(history)}"
     for seed in seeds:
         # each finished member is checkpointed: an interrupted run resumes here
-        ck = out_dir / f".member-{sensor}-s{seed}-e{epochs}-k{stride}.pt"
+        ck = out_dir / f".member-{tag}-s{seed}.pt"
         if ck.exists():
             saved = torch.load(ck, map_location="cpu", weights_only=True)
             states.append(saved["state"])
@@ -100,17 +125,15 @@ def train_basin(
             log(f"  seed {seed}: resumed from checkpoint")
             continue
         torch.manual_seed(seed)
-        net = AfriFloodNet()
+        net = AfriFloodNet(history_channels=N_HISTORY if history else 0)
         cfg = TrainConfig(epochs=epochs, seed=seed, label_policy="observed", patience=2)
-        t = Trainer(net, cfg).fit(
-            FloodTileDataset(cube, tr), FloodTileDataset(cube, va), log=log
-        )
+        t = Trainer(net, cfg).fit(train_ds, val_ds, log=log)
         states.append({k: v.cpu() for k, v in t.model.state_dict().items()})
         temps.append(float(t.temperature))
         torch.save({"state": states[-1], "temperature": temps[-1]}, ck)
         log(f"  seed {seed}: temperature {t.temperature:.3f}")
-    model = ForecastModel(states, temps, sensor=sensor)
-    test_metrics = evaluate(model, basin, per["test"][::3], per["train"])
+    model = ForecastModel(states, temps, sensor=sensor, clim=clim)
+    test_metrics = evaluate(model, basin, per["test"][::3], ref=ref)
     card = ModelCard(
         basin=basin.id,
         sensor=sensor,
@@ -124,10 +147,11 @@ def train_basin(
         trained_at=datetime.now(UTC).isoformat(timespec="seconds"),
         train_seconds=round(time.time() - t0, 1),
         library_version=__version__,
+        history_inputs=history,
     )
     out_dir.mkdir(parents=True, exist_ok=True)
     tmp = out_dir / ".model.pt.tmp"
-    torch.save({"states": states, "temperatures": temps, "sensor": sensor}, tmp)
+    torch.save(model.checkpoint(), tmp)
     tmp.replace(out_dir / "model.pt")
     (out_dir / "card.json").write_text(json.dumps(asdict(card), indent=2))
     for ck in out_dir.glob(".member-*.pt"):  # the ensemble file now holds them all
@@ -151,17 +175,18 @@ def evaluate(
     basin: Basin,
     days: np.ndarray,
     train_days: np.ndarray | None = None,
+    ref: Baselines | None = None,
 ) -> dict:
     """Scores per horizon on observed labels, for the model and, when
-    ``train_days`` are given, for climatology and persistence fitted on them.
+    ``train_days`` (or a fitted ``ref``) are given, for climatology and
+    persistence fitted on the training days.
 
     Every forecast is scored on exactly the same observed cells.
     """
     cube = basin.cube(model.sensor)
     month = lambda d: basin.date_of(int(d)).month - 1  # noqa: E731
-    ref = None
-    if train_days is not None and len(train_days):
-        ref = Baselines.fit(cube, train_days, np.array([month(d) for d in train_days]))
+    if ref is None and train_days is not None and len(train_days):
+        ref = Baselines.fit(cube, train_days, [basin.date_of(d) for d in train_days])
     names = ["model"] + ([] if ref is None else ["climatology", "persistence"])
     ps = {n: [[] for _ in HORIZONS] for n in names}
     ys = [[] for _ in HORIZONS]
@@ -215,30 +240,69 @@ def rescore(basin: Basin, model_dir: Path, log=print) -> dict:
     return card
 
 
+class HistoryDataset(FloodTileDataset):
+    """Standard inputs plus :func:`history_channels`; ``clim_by_year`` gives the
+    leave-that-year-out climatology for training samples, ``clim`` the rest."""
+
+    def __init__(self, cube, index, basin: Basin, clim_by_year: dict, clim):
+        super().__init__(cube, index)
+        self.basin, self.clim_by_year, self.clim = basin, clim_by_year, clim
+
+    def __getitem__(self, i: int) -> dict[str, torch.Tensor]:
+        item = super().__getitem__(i)
+        day = self.index[i][1]
+        dt = self.basin.date_of(day)
+        clim = self.clim_by_year.get(dt.year, self.clim)
+        h = history_channels(self.cube, day, clim[dt.month - 1])
+        item["x"] = torch.cat([item["x"], torch.from_numpy(h)])
+        return item
+
+
 class ForecastModel:
-    """An ensemble of AfriFlood-Net weights with per-member temperatures."""
+    """An ensemble of AfriFlood-Net weights with per-member temperatures.
+
+    With ``clim`` (``(12, 3, H, W)`` training-period flood climatology) the nets
+    also read :func:`history_channels`."""
 
     def __init__(
-        self, states: list[dict], temperatures: list[float], sensor: str = "s1"
+        self,
+        states: list[dict],
+        temperatures: list[float],
+        sensor: str = "s1",
+        clim: np.ndarray | None = None,
     ):
         self.sensor = sensor
+        self.clim = clim
+        self.states, self.temperatures = states, temperatures
         self.nets = []
         for st, t in zip(states, temperatures, strict=True):
-            net = AfriFloodNet()
+            net = AfriFloodNet(history_channels=0 if clim is None else N_HISTORY)
             net.load_state_dict(st)
             net.eval()
             self.nets.append((net, t))
 
+    def checkpoint(self) -> dict:
+        ck = {"states": self.states, "temperatures": self.temperatures}
+        ck["sensor"] = self.sensor
+        if self.clim is not None:
+            ck["clim"] = torch.from_numpy(self.clim)
+        return ck
+
     @classmethod
     def load(cls, path: Path) -> ForecastModel:
         ck = torch.load(path, map_location="cpu", weights_only=True)
-        return cls(ck["states"], ck["temperatures"], ck.get("sensor", "s1"))
+        clim = ck["clim"].numpy() if "clim" in ck else None
+        return cls(ck["states"], ck["temperatures"], ck.get("sensor", "s1"), clim)
 
     @torch.no_grad()
     def predict(self, basin: Basin, day: int) -> dict[str, np.ndarray]:
         """``mean``, ``lower``, ``upper`` probabilities, each ``(3, H, W)``."""
         cube = basin.cube(self.sensor)
-        x = torch.from_numpy(build_inputs(cube, 0, day))[None]
+        x = build_inputs(cube, 0, day)
+        if self.clim is not None:
+            m = basin.date_of(day).month - 1
+            x = np.concatenate([x, history_channels(cube, day, self.clim[m])])
+        x = torch.from_numpy(x)[None]
         rec = torch.from_numpy(np.asarray(cube.receiver[0], np.int64))[None]
         ps = np.stack(
             [torch.sigmoid(net(x, rec) / t)[0].numpy() for net, t in self.nets]
