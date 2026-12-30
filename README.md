@@ -145,6 +145,23 @@ references everywhere (3-day PR-AUC 0.34, 0.46 and 0.21); `afriflood train
 --no-history` reproduces it. The app shows the comparison for each basin and
 lead time.
 
+`afriflood audit --basin X` checks each model three ways:
+
+- **No look-ahead.** The model is rerun on data cut off at the issue date, and
+  its forecasts must not change. They don't, on all three basins (difference
+  exactly 0); a test checks that a model peeking one day ahead is caught.
+- **Is the lead real?** 95 % intervals come from a bootstrap over 30-day blocks.
+  The lead over persistence and climatology holds except in three cases, where
+  the interval includes zero:
+  - Ubangi PR-AUC against climatology at 3 and 7 days;
+  - Brier skill against persistence at 1 day on the Bénoué and the Lower Shire;
+  - Brier skill against climatology at 1 day on the Lower Shire.
+- **Are the probabilities right?** Ranking is good, but calibration varies by
+  basin. The Bénoué model under-forecasts mid-range risks (30 % forecast, 45 %
+  observed). The ensemble's min–max range is too narrow to cover these errors.
+  Cells where the three members disagree do carry 20–50× the error, so the
+  spread is informative but not yet a calibrated interval.
+
 ```bash
 afriflood demo          # synthetic basin + small model + web app: http://127.0.0.1:8000
 ```

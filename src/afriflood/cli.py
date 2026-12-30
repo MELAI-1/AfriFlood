@@ -243,6 +243,39 @@ def _print_scores(test_metrics: dict) -> None:
         print(f"{'':5} {'base rate':12} {m['base_rate']:7.3f}")
 
 
+def cmd_audit(args) -> int:
+    from afriflood.service.audit import audit_basin
+
+    store = _store(args)
+    d = store.settings.model_dir / args.basin
+    if not (d / "model.pt").exists():
+        sys.exit(
+            f"{args.basin}: no model yet; run: afriflood train --basin {args.basin}"
+        )
+    a = audit_basin(
+        store.get(args.basin), d, n_boot=args.boot, log=lambda m: print(m, flush=True)
+    )
+    b = a["future_blindness"]
+    print(
+        f"future blindness: {'PASS' if b['passed'] else 'FAIL'} on {b['issue_days_checked']} issue days"
+    )
+    for h, r in a["horizons"].items():
+        s, c = r["scores"], r["calibration"]
+        print(
+            f"{h}: ECE {c['ece']:.3f}, observed rate inside ensemble range in {c['bins_inside_ensemble_range']} bins"
+        )
+        for n in ("model", "climatology", "persistence"):
+            lo, hi = s[n]["pr_auc_ci"]
+            print(f"    {n:12} PR-AUC {s[n]['pr_auc']:.3f} [{lo:.3f}, {hi:.3f}]")
+        for n in ("climatology", "persistence"):
+            dd = s[f"model_minus_{n}"]
+            print(
+                f"    model - {n:12} PR-AUC [{dd['pr_auc_ci'][0]:+.3f}, {dd['pr_auc_ci'][1]:+.3f}]  BSS [{dd['bss_ci'][0]:+.3f}, {dd['bss_ci'][1]:+.3f}]"
+            )
+    print(f"written: {d / 'audit.json'} ({a['seconds']:.0f}s)")
+    return 0
+
+
 def cmd_evaluate(args) -> int:
     from afriflood.service.model import rescore
 
@@ -535,6 +568,15 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p.add_argument("--basin", required=True)
     p.set_defaults(fn=cmd_evaluate)
+
+    p = sub.add_parser(
+        "audit",
+        parents=[common],
+        help="leakage check, calibration and score confidence intervals",
+    )
+    p.add_argument("--basin", required=True)
+    p.add_argument("--boot", type=int, default=200, help="bootstrap resamples")
+    p.set_defaults(fn=cmd_audit)
 
     p = sub.add_parser("forecast", parents=[common], help="hindcast one issue date")
     p.add_argument("--basin", required=True)

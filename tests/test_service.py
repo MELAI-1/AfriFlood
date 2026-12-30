@@ -182,3 +182,23 @@ def test_history_inputs_round_trip_and_ablation(env, tmp_path) -> None:
     for m in (with_h, no_h):
         p = m.predict(b, day)["mean"]
         assert p.shape == (3, *b.cube().shape) and np.all(np.diff(p, axis=0) >= -1e-6)
+
+
+def test_audit_detects_a_model_that_reads_the_future(env) -> None:
+    from afriflood.service.audit import cut_after, future_blindness
+
+    b = BasinStore(env).get(DEMO_ID)
+    model = ForecastModel.load(env.model_dir / DEMO_ID / "model.pt")
+    days = b.cube().valid_issue_days()[-20::5]
+    assert cut_after(b.cube(), int(days[0])).n_days == int(days[0]) + 1
+    assert future_blindness(model, b, days)["passed"]
+
+    class Cheater(ForecastModel):
+        def predict(self, basin, day, cube=None):
+            out = super().predict(basin, day, cube)
+            c = basin.cube(self.sensor) if cube is None else cube
+            peek = c.flood[0, min(day + 1, c.n_days - 1)]  # tomorrow's label
+            return {k: v + peek[None] for k, v in out.items()}
+
+    cheat = Cheater(model.states, model.temperatures, model.sensor, model.clim)
+    assert not future_blindness(cheat, b, days)["passed"]

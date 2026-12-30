@@ -31,6 +31,7 @@ from afriflood import __version__, metrics
 from afriflood.datasets.cube import (
     HORIZONS,
     MAX_LEAD,
+    FloodCube,
     FloodTileDataset,
     build_inputs,
     window_labels,
@@ -295,9 +296,14 @@ class ForecastModel:
         return cls(ck["states"], ck["temperatures"], ck.get("sensor", "s1"), clim)
 
     @torch.no_grad()
-    def predict(self, basin: Basin, day: int) -> dict[str, np.ndarray]:
-        """``mean``, ``lower``, ``upper`` probabilities, each ``(3, H, W)``."""
-        cube = basin.cube(self.sensor)
+    def predict(
+        self, basin: Basin, day: int, cube: FloodCube | None = None
+    ) -> dict[str, np.ndarray]:
+        """``mean``, ``lower``, ``upper`` probabilities, each ``(3, H, W)``.
+
+        ``cube`` overrides the basin's data (the leakage audit passes one that
+        ends on the issue day)."""
+        cube = basin.cube(self.sensor) if cube is None else cube
         x = build_inputs(cube, 0, day)
         if self.clim is not None:
             m = basin.date_of(day).month - 1
