@@ -107,7 +107,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .sw-blind { background: repeating-linear-gradient(45deg, var(--blind) 0 2px, transparent 2px 5px); border: 1px solid var(--blind); }
 .sw-riv { background: var(--river); height: 3px; }
 .ramp { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--muted); margin: 4px 0 0 22px; }
-.ramp i { flex: 1; height: 8px; border-radius: 4px; background: linear-gradient(90deg, rgba(207,227,251,.4), #1f7ae0, #0b3d91); }
+.ramp { margin-bottom: 12px; }
+.ramp i b { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); font-weight: 400; font-style: normal; }
+.ramp i { position: relative; flex: 1; height: 8px; border-radius: 4px; background: linear-gradient(90deg, rgba(207,227,251,.4), #1f7ae0, #0b3d91); }
 
 .chart-block svg { width: 100%; height: auto; display: block; cursor: crosshair; }
 .chart-block svg text { fill: var(--muted); font-size: 10px; }

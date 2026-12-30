@@ -33,7 +33,6 @@ INK, MUTED, CLOUD = "#15212e", "#6b7785", "#9aa3ae"
 FORECAST = LinearSegmentedColormap.from_list(
     "fc", [(0.81, 0.89, 0.98, 0.0), (0.81, 0.89, 0.98, 0.55), WATER, DEEP]
 )
-P_MAX = 0.2  # same saturation as the web app
 
 
 def hillshade(elev: np.ndarray) -> np.ndarray:
@@ -68,7 +67,7 @@ def frame(fig, axes, b, model, day, shade, rivers, ts, h_idx, horizon, name):
         for s in ax.spines.values():
             s.set_visible(False)
     ax_fc.imshow(
-        np.clip(p / P_MAX, 0, 1),
+        np.sqrt(np.clip(p, 0, 1)),  # same square-root ramp as the web app
         cmap=FORECAST,
         vmin=0,
         vmax=1,
@@ -150,7 +149,7 @@ def frame(fig, axes, b, model, day, shade, rivers, ts, h_idx, horizon, name):
     fig.text(
         0.012,
         0.012,
-        "blue: forecast flood probability (≥20% darkest)   orange: radar (Sentinel-1) flood   "
+        "blue: forecast flood probability (square-root scale, 100% darkest)   orange: radar (Sentinel-1) flood   "
         "green: optical (Sentinel-2) flood   grey hatch: hidden from optical by clouds",
         fontsize=8.5,
         color=MUTED,

@@ -29,6 +29,9 @@ const I18N = {
       ? "Both simple references do at least as well at this lead: the model adds no skill here yet."
       : `${n[0][0].toUpperCase() + n[0].slice(1)} does at least as well at this lead: the model adds no skill over it yet.`,
     vs_none: "Reference forecasts not computed yet: run afriflood evaluate.",
+    vs_mixed: (c, r) => [
+      c.length ? `Ranks risk better than ${c.join(" and ")}, whose probabilities are slightly better calibrated at this lead.` : "",
+      r.length ? `Better calibrated than ${r.join(" and ")}, which ranks risk at least as well at this lead.` : ""].join(" ").trim(),
     seeds: "ensemble members", sensor: "trained on",
     excluded_warn: "Radar labels are unreliable in this basin: treat forecasts and radar layers as illustrative only.",
     loading: "Loading…", err: "Could not load", synthetic: "synthetic demo",
@@ -61,6 +64,9 @@ const I18N = {
       ? "Les deux références simples font au moins aussi bien à cette échéance : le modèle n'apporte pas encore de gain ici."
       : `La ${n[0]} fait au moins aussi bien à cette échéance : le modèle n'apporte pas encore de gain sur elle.`,
     vs_none: "Prévisions de référence pas encore calculées : lancez afriflood evaluate.",
+    vs_mixed: (c, r) => [
+      c.length ? `Classe mieux le risque que la ${c.join(" et la ")}, dont les probabilités sont un peu mieux calibrées à cette échéance.` : "",
+      r.length ? `Mieux calibré que la ${r.join(" et la ")}, qui classe le risque au moins aussi bien à cette échéance.` : ""].join(" ").trim(),
     seeds: "membres de l’ensemble", sensor: "entraîné sur",
     excluded_warn: "Les labels radar ne sont pas fiables dans ce bassin : prévisions et couches radar à titre indicatif seulement.",
     loading: "Chargement…", err: "Échec du chargement", synthetic: "démo synthétique",
@@ -137,7 +143,7 @@ function rasterLayer(key, W, H, paint) {
   overlays[key] = L.imageOverlay(c.toDataURL(), bounds(state.basin.grid), { interactive: false }).addTo(map);
 }
 
-const P_MAX = 0.2;
+const P_MIN = 0.015; // cells below this are left clear
 const API_V = "3"; // bump when response fields change (responses are browser-cached)
 const RAMP = [[207, 227, 251], [31, 122, 224], [11, 61, 145]];
 function rampColor(v) {
@@ -152,9 +158,9 @@ function drawLayers() {
   const fc = state.fc && decode(state.fc.horizons.find((h) => h.days === state.horizon).probability);
   rasterLayer("forecast", W, H, (i) => {
     if (!fc) return null;
-    // cell-level flood probabilities are small (base rates ~1-3 %): the ramp saturates at P_MAX
-    const p = fc[i] / 255; if (p < 0.015) return null;
-    const v = Math.min(1, p / P_MAX);
+    // square-root ramp over 0-100 %: low risks stay visible, high ones separate
+    const p = fc[i] / 255; if (p < P_MIN) return null;
+    const v = Math.sqrt(p);
     const [r, g, bl] = rampColor(v);
     return [r, g, bl, Math.round(70 + 170 * v)];
   });
@@ -342,10 +348,14 @@ function renderVersus(k) {
       <b>${r[1].pr_auc.toFixed(2)}</b><span class="vs-bss">${r[1].brier_skill_vs_base_rate.toFixed(2)}</span></span>`;
   let verdict = t("vs_none");
   if (ref.climatology) {
-    const better = Object.entries(ref).filter(([, v]) =>
-      v.pr_auc >= k.pr_auc || v.brier_skill_vs_base_rate >= k.brier_skill_vs_base_rate);
-    verdict = better.length ? t("vs_lose")(better.map(([n]) => t(n === "climatology" ? "vs_clim" : "vs_pers")))
-                            : t("vs_win");
+    const nm = (n) => t(n === "climatology" ? "vs_clim" : "vs_pers");
+    const ent = Object.entries(ref);
+    const both = ent.filter(([, v]) => v.pr_auc >= k.pr_auc && v.brier_skill_vs_base_rate >= k.brier_skill_vs_base_rate);
+    const calib = ent.filter(([, v]) => v.pr_auc < k.pr_auc && v.brier_skill_vs_base_rate >= k.brier_skill_vs_base_rate);
+    const rank = ent.filter(([, v]) => v.pr_auc >= k.pr_auc && v.brier_skill_vs_base_rate < k.brier_skill_vs_base_rate);
+    if (both.length) verdict = t("vs_lose")(both.map(([n]) => nm(n)));
+    else if (calib.length || rank.length) verdict = t("vs_mixed")(calib.map(([n]) => nm(n)), rank.map(([n]) => nm(n)));
+    else verdict = t("vs_win");
   }
   return `<div class="vs" role="table" aria-label="${t("vs_h")(state.horizon)}">
     <div class="vs-head"><span>${t("vs_h")(state.horizon)}</span><span>PR-AUC</span><span>${t("vs_bss")}</span></div>

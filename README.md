@@ -122,20 +122,28 @@ see where clouds hid the ground.
   Every view has a shareable link: <code>#basin/date/horizon/layers</code>.</sub>
 </p>
 
-**The current model does not yet beat simple reference forecasts.** `afriflood train`
-and `afriflood evaluate` score it on 2023–2025, on radar-observed cells only,
-against climatology (how often each cell flooded in that month in 2015–2022) and
-persistence (the last radar image). PR-AUC at 3 days:
+**Each basin's model is scored against simple reference forecasts.**
+`afriflood train` and `afriflood evaluate` measure it on 2023–2025, on
+radar-observed cells only, against climatology (how often each cell flooded in
+that month in 2015–2022) and persistence (the last radar image). PR-AUC at 3 days:
 
 | Basin | Model | Climatology | Persistence | Base rate |
 |---|---|---|---|---|
-| Bénoué | 0.34 | **0.78** | 0.67 | 0.026 |
-| Ubangi | 0.46 | **0.88** | 0.80 | 0.010 |
-| Lower Shire | 0.21 | **0.56** | 0.51 | 0.011 |
+| Bénoué | **0.86** | 0.78 | 0.67 | 0.026 |
+| Ubangi | **0.91** | 0.88 | 0.80 | 0.010 |
+| Lower Shire | **0.70** | 0.56 | 0.51 | 0.011 |
 
-The model only sees the last 3 days of observations and no per-cell flood history,
-which is exactly what the references exploit. Closing this gap is the next
-modelling step. The app shows the same comparison for each basin and lead time.
+The model leads both references at 1, 3 and 7 days on PR-AUC and Brier skill,
+with one exception: at 1 day on the Lower Shire, persistence has the better Brier
+skill (0.41 against 0.38). The margin over climatology is small on the Ubangi,
+whose floods follow the season closely.
+
+That lead comes from giving the model each cell's history: its last image
+in the past 30 days and its flood climatology, with the sample's own year left
+out during training. An earlier version without these inputs lost to both
+references everywhere (3-day PR-AUC 0.34, 0.46 and 0.21); `afriflood train
+--no-history` reproduces it. The app shows the comparison for each basin and
+lead time.
 
 ```bash
 afriflood demo          # synthetic basin + small model + web app: http://127.0.0.1:8000
