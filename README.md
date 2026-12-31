@@ -303,7 +303,7 @@ No EMS map covers the Bénoué or Ubangi boxes.
 | `afriflood.metrics`, `.calibration` | PR-AUC, Brier/BSS, ECE, block bootstrap; temperature scaling |
 | `afriflood.experiments` | config-driven runner, report merger, S1-vs-S2 label-bias analysis, H3 |
 | `afriflood.service`, `.api`, `.cli` | basin store (memory-mapped serving cache), per-basin model training and inference, REST API, web app, `afriflood` command |
-| `afriflood.excalidraw` | paper figures as editable Excalidraw scenes generated from run outputs |
+| `afriflood.excalidraw` | editable Excalidraw scenes (sketch diagrams; the paper figures are matplotlib/TikZ PDFs) |
 
 ## Reproduce
 
@@ -311,8 +311,7 @@ No EMS map covers the Bénoué or Ubangi boxes.
 afriflood-run configs/experiments/synth_main.yaml            # synthetic benchmark (Slurm: cluster/narval/)
 python scripts/build_real_cube.py --region benoue            # real cube + label-bias report
 python scripts/run_h3.py                                     # pre-registered H3 (GPU recommended)
-python scripts/make_figures.py                               # Excalidraw figures from run outputs
-python scripts/figure_server.py                              # then open scripts/export_excalidraw.html?f=…
+python scripts/make_figures.py                               # vector PDF paper figures from run outputs
 ```
 
 Every run writes its resolved config, environment and per-seed metrics. The

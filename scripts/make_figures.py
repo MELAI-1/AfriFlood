@@ -1,58 +1,120 @@
-"""Build every paper figure as an editable Excalidraw scene from run outputs.
+"""Build every paper figure as a vector PDF from run outputs.
 
-    python scripts/make_figures.py            # -> paper/figures/*.excalidraw
+    python scripts/make_figures.py            # -> paper/figures/*.pdf
 
 Numbers are read from:
 - runs/real_<region>/label_bias.json (one per basin);
 - runs/narval_report/metrics.csv;
-- docs/results_blind_2026.json (the frozen blind test).
+- docs/results_blind_2026.json and, when it exists,
+  docs/results_blind_2026_ext.json (the frozen blind tests).
 
-Nothing is typed in by hand. Scenes are sized for one column of a two-column
-paper (about 640 px wide, text 17-21 px, so 6.5-8 pt once printed) and carry
-no title: the LaTeX caption is the title.
+Nothing is typed in by hand.
+
+Style:
+- Every figure is 3.3 in wide, one ACM/KDD column, and is included at its
+  natural size, so text prints at 7.5-8 pt.
+- One sans-serif font (Arial; Helvetica in the TikZ diagram) and fonts embedded
+  in the PDF.
+- Okabe-Ito colours, and every series also differs by marker or line style.
+- No title inside a figure: the LaTeX caption is the title.
+- The mechanism diagram (fig 1) is TikZ, written by this script with its
+  numbers from the data and compiled with pdflatex.
 """
 
 from __future__ import annotations
 
 import csv
 import json
+import subprocess
 from collections import defaultdict
 from pathlib import Path
 
-from afriflood.excalidraw import COLORS, Axis, Scene, legend, marker, x_axis
-from afriflood.viz import INK, INK_2, MUTED, SERIES
+import matplotlib as mpl
+
+mpl.use("pdf")
+import matplotlib.pyplot as plt  # noqa: E402
 
 OUT = Path("paper/figures")
+COL = 3.3  # inches, one column of acmart sigconf (241 pt)
+
+BLUE, ORANGE, GREEN, VERM, PURPLE, SKY, BLACK = (
+    "#0072B2",
+    "#E69F00",
+    "#009E73",
+    "#D55E00",
+    "#CC79A7",
+    "#56B4E9",
+    "#000000",
+)
+GREY = "#8c8c8c"
+
+mpl.rcParams.update(
+    {
+        "font.family": "sans-serif",
+        "font.sans-serif": ["Arial", "Helvetica", "Nimbus Sans", "DejaVu Sans"],
+        "font.size": 8,
+        "axes.labelsize": 8,
+        "xtick.labelsize": 7.5,
+        "ytick.labelsize": 7.5,
+        "legend.fontsize": 7.5,
+        "legend.frameon": False,
+        "legend.handletextpad": 0.3,
+        "legend.columnspacing": 1.0,
+        "axes.spines.top": False,
+        "axes.spines.right": False,
+        "axes.linewidth": 0.6,
+        "xtick.major.width": 0.6,
+        "ytick.major.width": 0.6,
+        "xtick.major.size": 2.5,
+        "ytick.major.size": 0,
+        "axes.grid": True,
+        "axes.grid.axis": "x",
+        "grid.alpha": 0.2,
+        "grid.linewidth": 0.5,
+        "grid.color": BLACK,
+        "axes.axisbelow": True,
+        "lines.linewidth": 1.0,
+        "lines.markersize": 4.5,
+        "pdf.fonttype": 42,
+        "ps.fonttype": 42,
+    }
+)
 
 # Display order and regime of each basin (north to south, grouped by regime).
 BASINS = {
-    "inner_niger_delta": ("Inner Niger Delta, Mali", "Sahelian"),
-    "niger_niamey": ("Niger at Niamey, Niger", "Sahelian"),
-    "logone": ("Logone floodplain, Cameroon–Chad", "Sudanian"),
-    "benoue": ("Bénoué at Garoua, Cameroon", "Sudanian"),
-    "sudd": ("Sudd wetland, South Sudan", "Nilotic"),
-    "shabelle": ("Shabelle at Beledweyne, Somalia", "East African"),
-    "ubangi": ("Ubangi at Impfondo, Congo", "Equatorial"),
-    "tana": ("Lower Tana, Kenya", "East African"),
-    "shire": ("Lower Shire, Malawi–Mozambique", "Southern African"),
-    "okavango": ("Okavango Delta, Botswana", "Southern African"),
+    "inner_niger_delta": ("Inner Niger Delta", "Sahelian"),
+    "niger_niamey": ("Niger at Niamey", "Sahelian"),
+    "logone": ("Logone floodplain", "Sudanian"),
+    "benoue": ("Bénoué", "Sudanian"),
+    "sudd": ("Sudd", "Nilotic"),
+    "shabelle": ("Shabelle", "East African"),
+    "ubangi": ("Ubangi", "Equatorial"),
+    "tana": ("Lower Tana", "East African"),
+    "shire": ("Lower Shire", "Southern African"),
+    "okavango": ("Okavango Delta", "Southern African"),
 }
 
 
-SHORT = {
-    "inner_niger_delta": "Inner Niger Delta",
-    "niger_niamey": "Niger at Niamey",
-    "logone": "Logone floodplain",
-    "benoue": "Bénoué",
-    "sudd": "Sudd",
-    "shabelle": "Shabelle",
-    "ubangi": "Ubangi",
-    "tana": "Lower Tana",
-    "shire": "Lower Shire",
-    "okavango": "Okavango Delta",
-}
-W = 640  # column-width canvas
-FS = 19  # label font size
+def save(fig, name: str) -> Path:
+    """Save at exactly COL inches wide (no tight bbox, which would change it)."""
+    OUT.mkdir(parents=True, exist_ok=True)
+    path = OUT / f"{name}.pdf"
+    fig.savefig(path)
+    plt.close(fig)
+    return path
+
+
+def top_legend(fig, handles, labels) -> None:
+    """One row of legend entries, centred above the plot."""
+    fig.legend(
+        handles,
+        labels,
+        ncol=len(labels),
+        loc="upper center",
+        bbox_to_anchor=(0.5, 1.0),
+        borderaxespad=0.1,
+        columnspacing=0.9,
+    )
 
 
 def load_bias() -> dict[str, dict]:
@@ -64,232 +126,112 @@ def load_bias() -> dict[str, dict]:
     return out
 
 
-def miss(res: dict, stratum: str, window: str = "+-1d") -> dict:
-    return next(
-        r for r in res["optical_miss_of_s1_floods"][window] if r["stratum"] == stratum
-    )
+def p_seen(res: dict, sensor: str) -> dict[str, float]:
+    return {r["rain3"]: r["p_observed"] for r in res["p_observed_vs_rain"][sensor]}
 
 
 # ----------------------------------------------------------------------------- fig 1
-def fig_concept(bias: dict) -> Scene:
-    """Clouds come with floods: why optical labels go missing when they matter."""
+TIKZ = r"""\documentclass[tikz,border=1pt]{standalone}
+\usepackage[scaled]{helvet}\renewcommand{\familydefault}{\sfdefault}
+\usepackage[T1]{fontenc}\usepackage[utf8]{inputenc}
+\usetikzlibrary{arrows.meta,calc,patterns}
+\definecolor{okblue}{HTML}{0072B2}\definecolor{okverm}{HTML}{D55E00}
+\begin{document}
+\begin{tikzpicture}[x=1.0cm,y=0.92cm,font=\footnotesize,
+  arr/.style={-{Latex[length=1.8mm]},line width=0.8pt},
+  lab/.style={draw=black!70,line width=0.5pt,rounded corners=1.5pt,align=center,
+              inner sep=3pt,text width=3.6cm,minimum height=1.0cm}]
+% ground and floodplain
+\draw[black!70,line width=0.6pt] (0,0) -- (8.2,0);
+\fill[okblue!18] (2.9,0) rectangle (5.9,0.28);
+\draw[okblue,line width=0.5pt] (2.9,0.28) -- (5.9,0.28);
+\node[okblue,anchor=north] at (4.4,-0.04) {flooded floodplain};
+% storm cloud and rain
+\foreach \x/\y/\r in {3.5/2.3/0.42, 4.1/2.55/0.55, 4.75/2.3/0.45, 4.1/2.05/0.42}
+  \fill[black!18] (\x,\y) circle (\r);
+\foreach \x in {3.45,3.75,...,4.95}
+  \draw[okblue!80,line width=0.6pt] (\x,1.55) -- ++(-0.12,-0.6);
+\node[anchor=east,black!75] at (3.2,1.25) {heavy rain};
+% satellites
+\newcommand{\sat}[3]{%
+  \fill[#3] (#1-0.16,#2-0.12) rectangle (#1+0.16,#2+0.12);
+  \draw[black!70,line width=0.4pt,fill=black!8] (#1-0.58,#2-0.06) rectangle (#1-0.2,#2+0.06);
+  \draw[black!70,line width=0.4pt,fill=black!8] (#1+0.2,#2-0.06) rectangle (#1+0.58,#2+0.06);}
+\sat{0.75}{3.55}{okverm}
+\sat{7.45}{3.55}{okblue}
+\node[okverm,anchor=south west,inner xsep=0pt] at (0.17,3.72) {Sentinel-2 (optical)};
+\node[okblue,anchor=south east,inner xsep=0pt] at (8.03,3.72) {Sentinel-1 (radar)};
+% optical ray stops at the cloud, radar ray reaches the ground
+\draw[arr,okverm,dashed] (0.95,3.35) -- (3.05,2.45);
+\draw[okverm,line width=0.9pt] (2.95,2.25) -- ++(0.22,0.22) (2.95,2.47) -- ++(0.22,-0.22);
+\node[okverm,anchor=north east] at (2.2,2.75) {blocked};
+\draw[arr,okblue] (7.25,3.35) -- (5.2,0.33);
+\node[okblue,anchor=west,align=left] at (6.5,1.75) {sees\\through};
+% what each label records
+\node[lab,draw=okverm,anchor=north west,inner xsep=2pt] at (0,-0.6)
+  {optical label: missing,\\often stored as ``no flood''\\[1pt]
+   {\scriptsize Bénoué, heavy rain: sees @S2@}};
+\node[lab,draw=okblue,anchor=north east,inner xsep=2pt] at (8.2,-0.6)
+  {radar label: flood\\[1pt]
+   {\scriptsize Bénoué, heavy rain: sees @S1@}};
+\end{tikzpicture}
+\end{document}
+"""
+
+
+def fig_concept(bias: dict) -> Path | None:
     b = bias.get("benoue")
-    sc = Scene(seed=1)
-    # ground and floodplain
-    sc.line([(20, 300), (620, 300)], stroke=INK_2, stroke_width=2)
-    sc.rect(250, 278, 300, 22, fill="#a5d8ff", stroke=SERIES[0], fill_style="hachure")
-    sc.text(400, 308, "flooded floodplain", size=FS, align="center", color=SERIES[0])
-    # storm cloud and rain
-    for cx, cy, r in [(290, 150, 40), (345, 130, 52), (405, 148, 42), (350, 172, 38)]:
-        sc.ellipse(cx, cy, r, fill="#ced4da", stroke=INK_2, fill_style="solid")
-    for i in range(6):
-        x = 285 + i * 24
-        sc.line([(x, 215), (x - 10, 252)], stroke=SERIES[0], stroke_width=2)
-    sc.text(150, 222, "heavy rain", size=FS, color=INK_2)
-
-    def satellite(x, y, label, col, align):
-        sc.rect(x - 12, y - 9, 24, 18, fill=col, stroke=INK, rounded=False)
-        sc.rect(x - 44, y - 5, 28, 10, fill="#e9ecef", stroke=INK, rounded=False)
-        sc.rect(x + 16, y - 5, 28, 10, fill="#e9ecef", stroke=INK, rounded=False)
-        lx = {"left": x - 44, "right": x + 44}[align]
-        sc.text(lx, y - 40, label, size=FS + 1, align=align, color=col)
-
-    satellite(70, 60, "Sentinel-2 (optical)", COLORS["s2"], "left")
-    satellite(570, 60, "Sentinel-1 (radar)", COLORS["s1"], "right")
-    sc.arrow((90, 76), (262, 132), stroke=COLORS["s2"], stroke_style="dashed")
-    sc.text(60, 120, "✗ blocked", size=FS + 1, color=COLORS["s2"])
-    sc.arrow((560, 78), (470, 272), stroke=COLORS["s1"], stroke_width=3)
-    sc.text(530, 150, "✓ sees\nthrough", size=FS + 1, color=COLORS["s1"])
-    # consequences
-    sc.rect(20, 350, 300, 74, stroke=COLORS["s2"])
-    sc.text(34, 360, "optical label: missing\n→ often stored as 'no flood'", size=FS)
-    sc.rect(340, 350, 280, 74, stroke=COLORS["s1"])
-    sc.text(354, 360, "radar label: flood", size=FS)
-    if b:
-        o2 = {r["rain3"]: r["p_observed"] for r in b["p_observed_vs_rain"]["s2"]}
-        o1 = {r["rain3"]: r["p_observed"] for r in b["p_observed_vs_rain"]["s1"]}
-        sc.text(
-            20,
-            440,
-            f"Bénoué, after ≥20 mm of rain: Sentinel-2 sees {o2['>=20 mm']:.0%}\n"
-            f"of the cells it passes over, Sentinel-1 sees {o1['>=20 mm']:.0%}.",
-            size=FS - 1,
-            color=INK_2,
-        )
-    return sc
+    if not b:
+        return None
+    pct = {s: f"{100 * p_seen(b, s)['>=20 mm']:.0f}\\%" for s in ("s1", "s2")}
+    src = OUT / "src"
+    src.mkdir(parents=True, exist_ok=True)
+    tex = src / "fig1_concept.tex"
+    tex.write_text(TIKZ.replace("@S2@", pct["s2"]).replace("@S1@", pct["s1"]))
+    subprocess.run(
+        ["pdflatex", "-interaction=nonstopmode", "-halt-on-error", tex.name],
+        cwd=src,
+        check=True,
+        capture_output=True,
+    )
+    out = OUT / "fig1_concept.pdf"
+    (src / "fig1_concept.pdf").replace(out)
+    for ext in ("aux", "log"):
+        (src / f"fig1_concept.{ext}").unlink(missing_ok=True)
+    return out
 
 
 # ----------------------------------------------------------------------------- fig 2
-def fig_africa(bias: dict) -> Scene:
+def fig_africa(bias: dict) -> Path | None:
     """Dumbbell: P(Sentinel-2 sees the ground) after dry days vs heavy rain.
 
     Uses only Sentinel-2 and CHIRPS, so it is valid in every basin, including
     those where the radar reference fails its screen."""
-    sc = Scene(seed=2)
     rows = [k for k in BASINS if k in bias]
-    left, right, top, rh = 215, 615, 60, 36
-    ax = Axis(0, 1, left, right)
-    bottom = top + rh * len(rows)
-    legend(
-        sc,
-        20,
-        0,
-        [
-            ("previous 3 days < 1 mm", SERIES[2], "circle"),
-            ("≥ 20 mm of rain", SERIES[1], "diamond"),
-        ],
-        size=FS - 1,
-        row=True,
-    )
-    x_axis(
-        sc,
-        ax,
-        bottom + 6,
-        [0, 0.25, 0.5, 0.75, 1.0],
-        label="cell observed by Sentinel-2",
-        grid_to=top - 10,
-        size=17,
-    )
-    for i, k in enumerate(rows):
-        y = top + i * rh + rh / 2
-        sc.text(left - 14, y - 12, SHORT[k], size=FS, align="right", font=2)
-        o2 = {r["rain3"]: r["p_observed"] for r in bias[k]["p_observed_vs_rain"]["s2"]}
-        dry, wet = o2["<1 mm"], o2[">=20 mm"]
-        sc.line([(ax(dry), y), (ax(wet), y)], stroke=MUTED, stroke_width=2, roughness=0)
-        marker(sc, ax(dry), y, SERIES[2], "circle", r=8)
-        marker(sc, ax(wet), y, SERIES[1], "diamond", r=8)
-    return sc
-
-
-# ----------------------------------------------------------------------------- fig 5
-def fig_blind(path: Path = Path("docs/results_blind_2026.json")) -> Scene | None:
-    """Blind test 2026: PR-AUC of the frozen model (95% CI) vs the two references."""
-    if not path.exists():
+    if not rows:
         return None
-    res = json.loads(path.read_text())
-    names = {"benoue": "Bénoué", "ubangi": "Ubangi", "shire": "Lower Shire"}
-    sc = Scene(seed=5)
-    left, right, top, rh, gap = 200, 615, 62, 32, 16
-    ax = Axis(0.5, 1.0, left, right)
-    col = {"model": SERIES[0], "clim": SERIES[1], "pers": SERIES[2]}
-    legend(
-        sc,
-        20,
-        0,
-        [
-            ("AfriFlood-Net, 95% CI", col["model"], "circle"),
-            ("climatology", col["clim"], "square"),
-            ("persistence", col["pers"], "diamond"),
-        ],
-        size=FS - 1,
-        row=True,
-        gap=22,
-    )
-    y = top
-    ys = []
-    for b, name in names.items():
-        if b not in res:
-            continue
-        sc.text(20, y + rh / 2 - 12, name, size=FS, font=2)
-        for h in ("1d", "3d", "7d"):
-            cy = y + rh / 2
-            s = res[b]["horizons"][h]["scores"]
-            m, lo, hi = s["model"]["pr_auc"], *s["model"]["pr_auc_ci"]
-            c, p = s["climatology"]["pr_auc"], s["persistence"]["pr_auc"]
-            sc.text(
-                left - 14,
-                cy - 12,
-                h.replace("d", " d"),
-                size=FS,
-                align="right",
-                font=2,
-                color=INK_2,
-            )
-            sc.line(
-                [(ax(max(c, p)), cy), (ax(m), cy)],
-                stroke=MUTED,
-                stroke_width=2,
-                roughness=0,
-            )
-            marker(sc, ax(c), cy, col["clim"], "square", r=7)
-            marker(sc, ax(p), cy, col["pers"], "diamond", r=8)
-            sc.line(
-                [(ax(lo), cy), (ax(hi), cy)],
-                stroke=col["model"],
-                stroke_width=3,
-                roughness=0,
-            )
-            for e in (lo, hi):
-                sc.line(
-                    [(ax(e), cy - 6), (ax(e), cy + 6)],
-                    stroke=col["model"],
-                    stroke_width=2,
-                    roughness=0,
-                )
-            marker(sc, ax(m), cy, col["model"], "circle", r=8)
-            ys.append(cy)
-            y += rh
-        y += gap
-    x_axis(
-        sc,
-        ax,
-        y - gap + 6,
-        [0.5, 0.6, 0.7, 0.8, 0.9, 1.0],
-        fmt="{:.1f}",
-        label="PR-AUC, 1 Jan to 30 Nov 2026",
-        grid_to=top - 10,
-        size=17,
-    )
-    # keep grid lines behind the marks
-    grid = [e for e in sc.elements if e.get("strokeStyle") == "dashed"]
-    sc.elements = grid + [e for e in sc.elements if e not in grid]
-    return sc
-
-
-# ----------------------------------------------------------------------------- fig 3
-def fig_pipeline() -> Scene:
-    sc = Scene(seed=3)
-    sc.text(40, 10, "AfriFlood: three states kept apart", size=30)
-    boxes = [
-        (
-            40,
-            90,
-            "Earth Engine\nCHIRPS rain · S1 radar · S2 optical\nDEM · HydroSHEDS · GSW",
-        ),
-        (
-            40,
-            260,
-            "AfriFlood-Synth\nrouted hydrology, MNAR clouds,\nknown latent floods",
-        ),
-        (
-            420,
-            160,
-            "FloodCube\nflood (latent)  ·  obs_mask (sensor)\nrain_mask (input)  ·  drainage graph",
-        ),
-        (
-            820,
-            90,
-            "Models\nlogistic · GBDT\nAfriFlood-Net (gated, routed,\nhazard head)",
-        ),
-        (
-            820,
-            260,
-            "Evaluation\nobserved vs oracle labels\ntemporal · spatial · leave-region-out",
-        ),
-    ]
-    for x, y, t in boxes:
-        sc.rect(x, y, 330, 120, stroke=INK)
-        sc.text(x + 165, y + 14, t, size=17, align="center")
-    sc.arrow((370, 150), (420, 210), stroke=INK_2)
-    sc.arrow((370, 320), (420, 250), stroke=INK_2)
-    sc.arrow((750, 205), (820, 150), stroke=INK_2)
-    sc.arrow((750, 235), (820, 310), stroke=INK_2)
-    sc.text(585, 300, "unobserved ≠ dry", size=20, align="center", color=COLORS["s2"])
-    return sc
+    fig, ax = plt.subplots(figsize=(COL, 0.32 + 0.205 * len(rows) + 0.55))
+    for i, k in enumerate(rows):
+        o = p_seen(bias[k], "s2")
+        dry, wet = o["<1 mm"], o[">=20 mm"]
+        ax.plot([wet, dry], [i, i], color=GREY, lw=1.2, zorder=1)
+        ax.plot(dry, i, "o", color=BLUE, zorder=3, label="previous 3 days < 1 mm")
+        ax.plot(wet, i, "D", color=VERM, ms=4, zorder=3, label="≥ 20 mm of rain")
+    ax.set_yticks(range(len(rows)), [BASINS[k][0] for k in rows])
+    ax.invert_yaxis()
+    ax.set_xlim(0, 1)
+    ax.set_xticks([0, 0.25, 0.5, 0.75, 1], ["0", "25%", "50%", "75%", "100%"])
+    ax.set_xlabel("Passes on which Sentinel-2 sees the cell")
+    ax.spines["left"].set_visible(False)
+    h, lab = ax.get_legend_handles_labels()
+    top_legend(fig, h[:2], lab[:2])
+    fig.subplots_adjust(left=0.30, right=0.94, top=1 - 0.30 / fig.get_figheight())
+    fig.subplots_adjust(bottom=0.45 / fig.get_figheight())
+    return save(fig, "fig2_africa_label_bias")
 
 
 # ----------------------------------------------------------------------------- fig 4
-def fig_synthetic(path: Path = Path("runs/narval_report/metrics.csv")) -> Scene | None:
+def fig_synthetic(path: Path = Path("runs/narval_report/metrics.csv")) -> Path | None:
     if not path.exists():
         return None
     acc: dict = defaultdict(list)
@@ -310,63 +252,113 @@ def fig_synthetic(path: Path = Path("runs/narval_report/metrics.csv")) -> Scene 
         ("afrifloodnet", "AfriFlood-Net"),
     ]
     protos = [
-        ("temporal", "temporal", "circle", SERIES[0]),
-        ("spatial_blocks", "spatial blocks", "square", SERIES[3]),
-        ("lro_cameroon", "leave-region-out", "diamond", SERIES[1]),
+        ("temporal", "temporal", "o", BLUE),
+        ("spatial_blocks", "spatial blocks", "s", ORANGE),
+        ("lro_cameroon", "leave-region-out", "D", GREEN),
     ]
-    sc = Scene(seed=4)
-    left, right, top, rh = 245, 615, 60, 38
-    ax = Axis(0, 0.6, left, right)
-    bottom = top + rh * len(methods)
-    legend(
-        sc,
-        20,
-        0,
-        [(lab, col, mk) for _, lab, mk, col in protos],
-        size=FS - 1,
-        row=True,
-        gap=22,
-    )
-    x_axis(
-        sc,
-        ax,
-        bottom + 6,
-        [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6],
-        fmt="{:.1f}",
-        label="PR-AUC at 3 days, true floods",
-        grid_to=top - 10,
-        size=17,
-    )
-    for i, (m, lab) in enumerate(methods):
-        y = top + i * rh + rh / 2
-        sc.text(
-            left - 14,
-            y - 12,
-            lab,
-            size=FS,
-            align="right",
-            font=2,
-            color=INK if m == "afrifloodnet" else INK_2,
-        )
-        for p, _, mk, col in protos:
+    fig, ax = plt.subplots(figsize=(COL, 1.75))
+    for j, (p, lab, mk, col) in enumerate(protos):
+        xs, ys = [], []
+        for i, (m, _) in enumerate(methods):
             if (p, m) in mean:
-                marker(sc, ax(mean[(p, m)]), y, col, mk, r=8)
-    return sc
+                xs.append(mean[(p, m)])
+                ys.append(i + (j - 1) * 0.18)
+        ax.plot(xs, ys, mk, color=col, label=lab, ms=4 if mk == "D" else 4.5)
+    ax.set_yticks(range(len(methods)), [lab for _, lab in methods])
+    ax.invert_yaxis()
+    ax.set_xlim(0, 0.6)
+    ax.set_xlabel("PR-AUC at 3 days against the true floods")
+    ax.spines["left"].set_visible(False)
+    top_legend(fig, *ax.get_legend_handles_labels())
+    fig.subplots_adjust(left=0.36, right=0.95, top=0.86, bottom=0.25)
+    return save(fig, "fig4_synthetic")
+
+
+# ----------------------------------------------------------------------------- fig 5
+def load_blind() -> dict:
+    res: dict = {}
+    for name in ("results_blind_2026.json", "results_blind_2026_ext.json"):
+        p = Path("docs") / name
+        if p.exists():
+            for b, r in json.loads(p.read_text()).items():
+                res.setdefault(b, r)
+    return res
+
+
+def fig_blind() -> Path | None:
+    """Blind test 2026: PR-AUC of the frozen model (95% CI) vs the two references."""
+    res = load_blind()
+    order = [b for b in BASINS if b in res]
+    if not order:
+        return None
+    horizons = ("1d", "3d", "7d")
+    n = len(order) * len(horizons) + (len(order) - 1) * 0.6
+    fig, ax = plt.subplots(figsize=(COL, 0.55 + 0.155 * n + 0.45))
+    y, ticks, labels, groups = 0.0, [], [], []
+    for b in order:
+        top = y
+        for h in horizons:
+            s = res[b]["horizons"][h]["scores"]
+            m, (lo, hi) = s["model"]["pr_auc"], s["model"]["pr_auc_ci"]
+            c, p = s["climatology"]["pr_auc"], s["persistence"]["pr_auc"]
+            ax.plot([max(c, p), m], [y, y], color=GREY, lw=1.2, zorder=1)
+            ax.plot(c, y, "s", color=ORANGE, ms=4, zorder=2, label="climatology")
+            ax.plot(p, y, "D", color=GREEN, ms=3.6, zorder=2, label="persistence")
+            ax.errorbar(
+                m,
+                y,
+                xerr=[[m - lo], [hi - m]],
+                fmt="o",
+                color=BLUE,
+                ms=4.5,
+                elinewidth=1.0,
+                capsize=1.8,
+                capthick=0.8,
+                zorder=3,
+                label="AfriFlood-Net, 95% CI",
+            )
+            ticks.append(y)
+            labels.append(h.replace("d", " d"))
+            y += 1
+        groups.append(((top + y - 1) / 2, BASINS[b][0]))
+        y += 0.6
+    ax.set_yticks(ticks, labels)
+    ax.invert_yaxis()
+    ax.set_xlim(0.4, 1.0)
+    ax.set_xlabel("PR-AUC, blind year 2026")
+    ax.spines["left"].set_visible(False)
+    for yc, name in groups:
+        ax.text(
+            -0.13,
+            yc,
+            name,
+            transform=ax.get_yaxis_transform(),
+            ha="right",
+            va="center",
+            fontsize=8,
+        )
+    h, lab = ax.get_legend_handles_labels()
+    keep = {}
+    for hh, ll in zip(h, lab, strict=True):
+        keep.setdefault(ll, hh)
+    names = ["AfriFlood-Net, 95% CI", "climatology", "persistence"]
+    top_legend(fig, [keep[k] for k in names], names)
+    H = fig.get_figheight()
+    fig.subplots_adjust(left=0.38, right=0.95, top=1 - 0.32 / H, bottom=0.42 / H)
+    return save(fig, "fig5_blind_2026")
 
 
 def main() -> None:
     bias = load_bias()
     print("basins with label-bias results:", list(bias))
-    figs = {
-        "fig1_concept": fig_concept(bias),
-        "fig2_africa_label_bias": fig_africa(bias) if bias else None,
-        "fig3_pipeline": fig_pipeline(),
-        "fig4_synthetic": fig_synthetic(),
-        "fig5_blind_2026": fig_blind(),
-    }
-    for name, sc in figs.items():
-        if sc is not None:
-            print(sc.save(OUT / f"{name}.excalidraw"))
+    for f in (
+        fig_concept(bias),
+        fig_africa(bias),
+        fig_synthetic(),
+        fig_blind(),
+    ):
+        if f is not None:
+            print(f)
 
 
 if __name__ == "__main__":
