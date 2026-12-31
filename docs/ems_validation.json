@@ -1,6 +1,7 @@
 [
   {
     "product": "EMSR561_AOI02_DEL_PRODUCT",
+    "basin": "shire",
     "aoi": "Bangula",
     "activation": "https://mapping.emergency.copernicus.eu/activations/EMSR561/",
     "ems_sensor": "Sentinel-1",
@@ -43,6 +44,7 @@
   },
   {
     "product": "EMSR561_AOI03_DEL_PRODUCT",
+    "basin": "shire",
     "aoi": "Nsanje",
     "activation": "https://mapping.emergency.copernicus.eu/activations/EMSR561/",
     "ems_sensor": "COSMO-SkyMed",
@@ -85,6 +87,7 @@
   },
   {
     "product": "EMSR654_AOI02_DEL_PRODUCT",
+    "basin": "shire",
     "aoi": "Mutarara",
     "activation": "https://mapping.emergency.copernicus.eu/activations/EMSR654/",
     "ems_sensor": "COSMO-SkyMed",
@@ -103,6 +106,7 @@
   },
   {
     "product": "EMSR654_AOI02_DEL_MONIT01",
+    "basin": "shire",
     "aoi": "Mutarara",
     "activation": "https://mapping.emergency.copernicus.eu/activations/EMSR654/",
     "ems_sensor": "RADARSAT-2",
@@ -145,6 +149,7 @@
   },
   {
     "product": "EMSR654_AOI02_DEL_MONIT02",
+    "basin": "shire",
     "aoi": "Mutarara",
     "activation": "https://mapping.emergency.copernicus.eu/activations/EMSR654/",
     "ems_sensor": "Sentinel-1",
@@ -187,6 +192,7 @@
   },
   {
     "product": "EMSR654_AOI02_DEL_MONIT03",
+    "basin": "shire",
     "aoi": "Mutarara",
     "activation": "https://mapping.emergency.copernicus.eu/activations/EMSR654/",
     "ems_sensor": "RADARSAT-2",
@@ -249,6 +255,25 @@
         "recall": 0.48520710059171596,
         "f1": 0.6456692913385826
       }
+    }
+  },
+  {
+    "product": "EMSR404_AOI01_DEL_PRODUCT",
+    "basin": "shabelle",
+    "aoi": "Beledweyne",
+    "activation": "https://mapping.emergency.copernicus.eu/activations/EMSR404/",
+    "ems_sensor": "Pleiades-1A-1B",
+    "ems_date": "2019-11-03",
+    "independent_of_s1": true,
+    "analysed_cells": 9,
+    "ems_flooded_cells": 5,
+    "s1": {
+      "best_share_of_cells_seen_within_3d": 0.0,
+      "compared": false
+    },
+    "s2": {
+      "best_share_of_cells_seen_within_3d": 0.556,
+      "compared": false
     }
   }
 ]

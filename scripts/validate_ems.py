@@ -2,6 +2,10 @@
 
     python scripts/validate_ems.py        # -> docs/ems_validation.{json,md}
 
+Basins and maps are listed in PRODUCTS; the four basins added for their EMS maps
+are described in docs/basins_ems.md. A basin whose cube is not built yet is
+reported as such.
+
 Reference: flood-extent polygons that Copernicus EMS Rapid Mapping delineated
 by hand-checked, semi-automatic extraction from mostly commercial radar
 (COSMO-SkyMed, RADARSAT-2) at 3-10 m. The vector packages are downloaded once
@@ -41,7 +45,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 RAW = ROOT / "data/raw/ems"
-WEST, NORTH, RES = 34.6, -16.4, 0.01  # Lower Shire grid, see datasets/earthengine.py
+RES = 0.01  # every basin grid, see datasets/earthengine.py
 NY, NX = 120, 140
 START = dt.date(2015, 1, 1)
 MAX_GAP = 3
@@ -50,20 +54,37 @@ COVER_MIN = 0.90
 MIN_CELLS = 30
 FLOOD_FRAC_SENS = 0.50
 
+# product folder prefix: (basin, zone name)
 PRODUCTS = {
-    # product folder prefix: activation page
-    "EMSR561_AOI02_DEL_PRODUCT": "https://mapping.emergency.copernicus.eu/activations/EMSR561/",
-    "EMSR561_AOI03_DEL_PRODUCT": "https://mapping.emergency.copernicus.eu/activations/EMSR561/",
-    "EMSR654_AOI02_DEL_PRODUCT": "https://mapping.emergency.copernicus.eu/activations/EMSR654/",
-    "EMSR654_AOI02_DEL_MONIT01": "https://mapping.emergency.copernicus.eu/activations/EMSR654/",
-    "EMSR654_AOI02_DEL_MONIT02": "https://mapping.emergency.copernicus.eu/activations/EMSR654/",
-    "EMSR654_AOI02_DEL_MONIT03": "https://mapping.emergency.copernicus.eu/activations/EMSR654/",
+    "EMSR561_AOI02_DEL_PRODUCT": ("shire", "Bangula"),
+    "EMSR561_AOI03_DEL_PRODUCT": ("shire", "Nsanje"),
+    "EMSR654_AOI02_DEL_PRODUCT": ("shire", "Mutarara"),
+    "EMSR654_AOI02_DEL_MONIT01": ("shire", "Mutarara"),
+    "EMSR654_AOI02_DEL_MONIT02": ("shire", "Mutarara"),
+    "EMSR654_AOI02_DEL_MONIT03": ("shire", "Mutarara"),
+    "EMSR404_AOI01_DEL_PRODUCT": ("shabelle", "Beledweyne"),
+    "EMSR314_01PATEGI_01DELINEATION_MAP": ("niger_lokoja", "Pategi"),
+    "EMSR314_02LOKOJA_01DELINEATION_MAP": ("niger_lokoja", "Lokoja"),
+    "EMSR470_AOI01_DEL_PRODUCT": ("oti", "Oti River"),
+    "EMSR339_03BEIRANW_01DELINEATION_MAP": ("pungwe_buzi", "Beira NW"),
+    "EMSR346_03BEIRA_01DELINEATION_MAP": ("pungwe_buzi", "Beira"),
+    "EMSR348_03BEIRA_01DELINEATION_MAP": ("pungwe_buzi", "Beira"),
+    "EMSR348_05MAFAMBISSE_01DELINEATION_MONIT03": ("pungwe_buzi", "Mafambisse"),
+    "EMSR495_AOI01_DEL_PRODUCT": ("lower_limpopo", "Limpopo Mouth"),
+    "EMSR650_AOI03_DEL_PRODUCT": ("lower_limpopo", "Bilene"),
 }
-AOI_NAMES = {
-    "EMSR561_AOI02": "Bangula",
-    "EMSR561_AOI03": "Nsanje",
-    "EMSR654_AOI02": "Mutarara",
+# layer name in the current EMS format -> name in the 2018-2019 format
+OLD_NAMES = {
+    "source": "source",
+    "areaOfInterestA": "area_of_interest_a",
+    "imageFootprintA": "image_footprint_a",
+    "hydrographyA": "hydrography_a",
+    "observedEventA": "observed_event_a",
 }
+
+
+def url(prefix: str) -> str:
+    return f"https://mapping.emergency.copernicus.eu/activations/{prefix[:7]}/"
 
 
 def read_dbf(path: Path) -> list[dict]:
@@ -84,7 +105,14 @@ def read_dbf(path: Path) -> list[dict]:
 
 
 def _one(folder: Path, kind: str, ext: str = "json") -> Path:
-    return next(folder.rglob(f"*_{kind}_r1_v1.{ext}"))
+    """A layer file, in the current (``*_<kind>_r1_v<n>.json``) or the 2018-2019
+    (``*_<old_kind>.shp``) EMS format."""
+    old_ext = "dbf" if ext == "dbf" else "shp"
+    for pat in (f"*_{kind}_r1_v*.{ext}", f"*_{OLD_NAMES[kind]}.{old_ext}"):
+        hit = sorted(folder.rglob(pat))
+        if hit:
+            return hit[0]
+    raise FileNotFoundError(f"{folder.name}: no {kind} layer")
 
 
 def post_event_source(folder: Path) -> dict:
@@ -99,14 +127,17 @@ def post_event_source(folder: Path) -> dict:
     return max(rows, key=lambda r: (r["date"], int(r["src_id"])))
 
 
-def rasterise(folder: Path, src_id: str):
+def rasterise(folder: Path, src_id: str, west: float, north: float):
     """Flood fraction and analysed-area fraction per grid cell, plus the cell window."""
     import geopandas as gpd
     from shapely.geometry import box
     from shapely.ops import unary_union
 
-    aoi = unary_union(gpd.read_file(_one(folder, "areaOfInterestA")).geometry)
-    fp = gpd.read_file(_one(folder, "imageFootprintA"))
+    def layer(kind):
+        return gpd.read_file(_one(folder, kind)).to_crs(4326)
+
+    aoi = unary_union(layer("areaOfInterestA").geometry)
+    fp = layer("imageFootprintA")
     fp["or_src_id"] = fp["or_src_id"].astype(str)
     seen = unary_union(
         fp[(fp.or_src_id == src_id) & (fp.obj_type == "Image Footprint")].geometry
@@ -115,26 +146,34 @@ def rasterise(folder: Path, src_id: str):
     analysed = aoi.intersection(seen)
     if len(gap):
         analysed = analysed.difference(unary_union(gap.geometry))
-    hyd = unary_union(gpd.read_file(_one(folder, "hydrographyA")).geometry)
-    ev = gpd.read_file(_one(folder, "observedEventA"))
+    try:
+        hyd = unary_union(layer("hydrographyA").geometry)
+    except FileNotFoundError:  # some maps have no pre-event water layer
+        hyd = None
+    ev = layer("observedEventA")
     ev = ev[ev["dmg_src_id"].astype(str) == src_id]
     flood = unary_union(ev.geometry).intersection(analysed) if len(ev) else None
     x0, y0, x1, y1 = aoi.bounds
     # clipped to our grid: only the part of the AOI inside the basin box is scored
-    c0, c1 = max(0, int((x0 - WEST) / RES)), min(NX, int(np.ceil((x1 - WEST) / RES)))
-    r0, r1 = max(0, int((NORTH - y1) / RES)), min(NY, int(np.ceil((NORTH - y0) / RES)))
+    c0, c1 = max(0, int((x0 - west) / RES)), min(NX, int(np.ceil((x1 - west) / RES)))
+    r0, r1 = max(0, int((north - y1) / RES)), min(NY, int(np.ceil((north - y0) / RES)))
+    if r1 <= r0 or c1 <= c0:
+        raise ValueError(
+            f"{folder.name}: the area of interest is outside the basin box"
+        )
     shape = (r1 - r0, c1 - c0)
     ff, cov, hf = np.zeros(shape), np.zeros(shape), np.zeros(shape)
     for i in range(shape[0]):
         for j in range(shape[1]):
-            west = WEST + (c0 + j) * RES
-            north = NORTH - (r0 + i) * RES
-            cell = box(west, north - RES, west + RES, north)
+            cw = west + (c0 + j) * RES
+            cn = north - (r0 + i) * RES
+            cell = box(cw, cn - RES, cw + RES, cn)
             a = cell.area
             cov[i, j] = cell.intersection(analysed).area / a
             if flood is not None:
                 ff[i, j] = cell.intersection(flood).area / a
-            hf[i, j] = cell.intersection(hyd).area / a
+            if hyd is not None:
+                hf[i, j] = cell.intersection(hyd).area / a
     return ff, cov, hf, (r0, r1, c0, c1)
 
 
@@ -156,22 +195,30 @@ def score(ours: np.ndarray, ref: np.ndarray) -> dict:
 
 
 def main() -> None:
-    cubes = {
-        s: np.load(ROOT / f"data/processed/shire-real-{s}.npz", mmap_mode="r")
-        for s in ("s1", "s2")
-    }
+    from afriflood.datasets.earthengine import REGIONS
+
     out = []
-    for prefix, url in PRODUCTS.items():
-        folder = next(RAW.glob(f"{prefix}*_vector"))
+    for prefix, (basin, zone) in PRODUCTS.items():
+        folder = next(RAW.glob(f"{prefix}*_vector"), None)
+        paths = {s: ROOT / f"data/processed/{basin}-real-{s}.npz" for s in ("s1", "s2")}
+        if folder is None or not all(p.exists() for p in paths.values()):
+            why = "EMS package missing" if folder is None else "cube not built yet"
+            print(f"{prefix}: skipped ({why})")
+            continue
+        cubes = {s: np.load(p, mmap_mode="r") for s, p in paths.items()}
+        g = REGIONS[basin]
         src = post_event_source(folder)
-        ff, cov, hf, (r0, r1, c0, c1) = rasterise(folder, src["src_id"])
+        ff, cov, hf, (r0, r1, c0, c1) = rasterise(
+            folder, src["src_id"], g.west, g.north
+        )
         inside = cov >= COVER_MIN
         ref = ff >= FLOOD_FRAC
         d0 = (src["date"] - START).days
         row = {
             "product": prefix,
-            "aoi": AOI_NAMES[prefix[:13]],
-            "activation": url,
+            "basin": basin,
+            "aoi": zone,
+            "activation": url(prefix),
             "ems_sensor": src["source_nam"],
             "ems_date": src["date"].isoformat(),
             "independent_of_s1": src["source_nam"] != "Sentinel-1",
@@ -225,7 +272,7 @@ def _p(x) -> str:
 
 def report(rows: list[dict]) -> str:
     L = [
-        "# Labels against Copernicus EMS flood maps (Lower Shire)",
+        "# Labels against Copernicus EMS flood maps",
         "",
         "Generated by `scripts/validate_ems.py` from docs/ems_validation.json. The",
         "EMS vector packages are not redistributed; download them from the",
@@ -235,8 +282,8 @@ def report(rows: list[dict]) -> str:
         "least 30 analysed cells; an EMS cell is flooded when ≥10% of it is. Precision",
         "and recall are those of our 1 km label against EMS, on the cells our sensor saw.",
         "",
-        "| Zone | EMS image | Ours | Gap | Cells | Precision | Recall | Precision, any water | Recall, any water |",
-        "|---|---|---|---|---|---|---|---|---|",
+        "| Basin | Zone | EMS image | Ours | Gap | Cells | Precision | Recall | Precision, any water | Recall, any water |",
+        "|---|---|---|---|---|---|---|---|---|---|",
     ]
     for r in rows:
         for s in ("s1", "s2"):
@@ -246,12 +293,12 @@ def report(rows: list[dict]) -> str:
             )
             if not x.get("compared"):
                 L.append(
-                    f"| {r['aoi']} | {ems} | {s.upper()} | – | not seen (best {x['best_share_of_cells_seen_within_3d']:.0%} of cells within ±3 d) | | | | |"
+                    f"| {r['basin']} | {r['aoi']} | {ems} | {s.upper()} | – | not seen (best {x['best_share_of_cells_seen_within_3d']:.0%} of cells within ±3 d) | | | | |"
                 )
                 continue
             w = x["vs_any_water"]
             L.append(
-                f"| {r['aoi']} | {ems} | {s.upper()} | {x['day_gap']:+d} d | {x['cells']} | {_p(x['precision'])} | {_p(x['recall'])} | {_p(w['precision'])} | {_p(w['recall'])} |"
+                f"| {r['basin']} | {r['aoi']} | {ems} | {s.upper()} | {x['day_gap']:+d} d | {x['cells']} | {_p(x['precision'])} | {_p(x['recall'])} | {_p(w['precision'])} | {_p(w['recall'])} |"
             )
     L += [
         "",
