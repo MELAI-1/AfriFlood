@@ -358,6 +358,19 @@ def cmd_ablation(args) -> int:
     return 0
 
 
+def cmd_train_gbdt(args) -> int:
+    from afriflood.service.ablation import train_gbdt
+
+    store = _store(args)
+    d = store.settings.model_dir / args.basin
+    if not (d / "card.json").exists():
+        sys.exit(f"{args.basin}: train the network first (it fixes the split)")
+    if (d / "gbdt.joblib").exists():
+        sys.exit(f"{d / 'gbdt.joblib'} exists: a model to be frozen is never refitted")
+    train_gbdt(store.get(args.basin), d, log=lambda m: print(m, flush=True))
+    return 0
+
+
 def cmd_evaluate(args) -> int:
     from afriflood.service.model import rescore
 
@@ -699,6 +712,14 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--basin", required=True)
     p.add_argument("--boot", type=int, default=200, help="bootstrap resamples")
     p.set_defaults(fn=cmd_ablation)
+
+    p = sub.add_parser(
+        "train-gbdt",
+        parents=[common],
+        help="fit gradient boosting with history inputs, to freeze beside the net",
+    )
+    p.add_argument("--basin", required=True)
+    p.set_defaults(fn=cmd_train_gbdt)
 
     p = sub.add_parser("forecast", parents=[common], help="hindcast one issue date")
     p.add_argument("--basin", required=True)

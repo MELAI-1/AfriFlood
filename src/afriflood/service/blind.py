@@ -92,6 +92,11 @@ def freeze(store: BasinStore, basins: list[str], year: int) -> dict:
             raise ValueError(f"{b}: its data already reach {end}, inside {year}")
         entries[b] = {
             "model_sha256": sha256(mdir / "model.pt"),
+            **(
+                {"gbdt_sha256": sha256(mdir / "gbdt.joblib")}
+                if (mdir / "gbdt.joblib").exists()
+                else {}
+            ),
             "sensor": card["sensor"],
             "train_period": card["train_period"],
             "history_inputs": card.get("history_inputs", False),
@@ -176,6 +181,38 @@ def check_history(store: BasinStore, basin_id: str, sensor: str, cube) -> int:
     return n
 
 
+def head_to_head(net, gbdt, basin, days: np.ndarray, n_boot: int = N_BOOT) -> dict:
+    """Paired block bootstrap of the network minus gradient boosting, per horizon."""
+    from afriflood.datasets.cube import HORIZONS, window_labels
+    from afriflood.service.audit import BLOCK_DAYS, paired_bootstrap
+
+    cube = basin.cube(net.sensor)
+    k = len(HORIZONS)
+    acc = {n: [[] for _ in range(k)] for n in ("model", "gbdt", "y", "block")}
+    for d in days:
+        d = int(d)
+        fn, fg = net.predict(basin, d)["mean"], gbdt.predict(basin, d)["mean"]
+        lab = window_labels(cube, 0, d)
+        for i in range(k):
+            m = lab["m_obs"][i] > 0
+            acc["model"][i].append(fn[i][m])
+            acc["gbdt"][i].append(fg[i][m])
+            acc["y"][i].append(lab["y_obs"][i][m])
+            acc["block"][i].append(np.full(int(m.sum()), d // BLOCK_DAYS))
+    out = {}
+    for i, h in enumerate(HORIZONS):
+        cat = {n: np.concatenate(v[i]) for n, v in acc.items()}
+        if cat["y"].sum() == 0:
+            continue
+        out[f"{h}d"] = paired_bootstrap(
+            {"model": cat["model"], "gbdt": cat["gbdt"]},
+            cat["y"],
+            cat["block"],
+            n_boot=n_boot,
+        )
+    return out
+
+
 def blind_test(
     store: BasinStore,
     manifest: dict,
@@ -227,6 +264,15 @@ def blind_test(
         "frozen_at": manifest["frozen_at"],
     }
     res |= assess(model, basin, days, ref, n_blind=12, n_boot=n_boot, log=log)
+    if "gbdt_sha256" in entry:
+        from afriflood.service.ablation import TabularForecaster
+
+        if sha256(mdir / "gbdt.joblib") != entry["gbdt_sha256"]:
+            raise ValueError(f"{basin_id}: gbdt.joblib changed since the freeze")
+        gbdt = TabularForecaster.load(mdir / "gbdt.joblib")
+        log(f"{basin_id}: gradient boosting on the same days")
+        res["gbdt"] = assess(gbdt, basin, days, ref, n_blind=12, n_boot=n_boot, log=log)
+        res["net_vs_gbdt"] = head_to_head(model, gbdt, basin, days, n_boot)
     res["seconds"] = round(time.time() - t0, 1)
     out_dir.mkdir(parents=True, exist_ok=True)
     out_path.write_text(json.dumps(res, indent=2))

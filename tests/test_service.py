@@ -244,3 +244,24 @@ def test_tabular_ablation_uses_the_same_inputs_and_is_monotone(env) -> None:
     for row in out["horizons"].values():
         assert {"model", "gbdt+history", "logistic"} <= set(row["scores"])
         assert "model_minus_gbdt+history" in row["bootstrap"]
+
+
+def test_gbdt_is_fitted_like_the_ablation_and_served_like_the_net(
+    env, tmp_path
+) -> None:
+    import shutil
+
+    from afriflood.service.ablation import TabularForecaster, train_gbdt
+
+    b = BasinStore(env).get(DEMO_ID)
+    mdir = tmp_path / "m"
+    shutil.copytree(env.model_dir / DEMO_ID, mdir)
+    path = train_gbdt(b, mdir, stride=2, max_rows=3000, log=lambda m: None)
+    g = TabularForecaster.load(path)
+    day = int(b.cube().valid_issue_days()[-1])
+    out = g.predict(b, day)
+    assert out["mean"].shape == (3,) + b.cube().shape
+    assert np.all(np.diff(out["mean"], axis=0) >= 0)
+    np.testing.assert_array_equal(
+        out["mean"], TabularForecaster.load(path).predict(b, day)["mean"]
+    )

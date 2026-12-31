@@ -77,3 +77,28 @@ def test_history_mismatch_is_caught(frozen, tmp_path) -> None:
     np.savez_compressed(other / "2024.npz", **z)
     with pytest.raises(ValueError, match="differs from the frozen data"):
         blind_test(store, manifest, ID, tmp_path / "raw", root / "new", tmp_path / "o")
+
+
+def test_frozen_gradient_boosting_is_scored_beside_the_net(frozen, tmp_path) -> None:
+    from afriflood.service.ablation import Tabular, TabularForecaster
+
+    root, store, _ = frozen
+    mdir = store.settings.model_dir / ID
+    clim = np.zeros((12, 3, 20, 20), np.float32)
+    k = 3
+    tab = Tabular("gbdt", True).fit(
+        np.zeros((10, 2)), np.zeros((10, k), bool), np.ones((10, k), bool)
+    )
+    TabularForecaster(tab, clim).save(mdir / "gbdt.joblib")
+    manifest = freeze(store, [ID], 2025)
+    assert len(manifest["basins"][ID]["gbdt_sha256"]) == 64
+    args = (store, manifest, ID, root / "raw", root / "new")
+    r = blind_test(*args, tmp_path / "a", n_boot=10, log=lambda m: None)
+    assert r["gbdt"]["future_blindness"]["passed"]
+    assert r["gbdt"]["issue_days"] == r["issue_days"]
+    assert isinstance(r["net_vs_gbdt"], dict)
+    bad = json.loads(json.dumps(manifest))
+    bad["basins"][ID]["gbdt_sha256"] = "0" * 64
+    with pytest.raises(ValueError, match="gbdt.joblib changed"):
+        blind_test(store, bad, ID, root / "raw", root / "new", tmp_path / "b")
+    (mdir / "gbdt.joblib").unlink()

@@ -134,6 +134,8 @@ def _training_rows(
         Xs.append(f[pick])
         Ys.append(y[pick])
         Ms.append(m[pick])
+    if not Xs:
+        raise ValueError(f"{basin.id}: no observed cell on any training day")
     return np.concatenate(Xs), np.concatenate(Ys), np.concatenate(Ms)
 
 
@@ -229,4 +231,62 @@ def ablation_basin(
     out["seconds"] = round(time.time() - t0, 1)
     out["computed_at"] = datetime.now(UTC).isoformat(timespec="seconds")
     (model_dir / "ablation.json").write_text(json.dumps(out, indent=2))
+    return out
+
+
+class TabularForecaster:
+    """A fitted GBDT+history model served like :class:`ForecastModel`.
+
+    It reads the training-period climatology for its history inputs, as the
+    network does. ``lower`` and ``upper`` equal ``mean``: one model, no ensemble.
+    Saved with joblib so the blind test can fingerprint the file."""
+
+    def __init__(self, tab: Tabular, clim: np.ndarray, sensor: str = "s1"):
+        self.tab, self.clim, self.sensor = tab, clim, sensor
+
+    def predict(
+        self, basin: Basin, day: int, cube: FloodCube | None = None
+    ) -> dict[str, np.ndarray]:
+        cube = basin.cube(self.sensor) if cube is None else cube
+        f = features(cube, day, self.clim[basin.date_of(day).month - 1])
+        p = self.tab.predict(f, cube.shape).astype(np.float32)
+        return {"mean": p, "lower": p, "upper": p}
+
+    def save(self, path: Path) -> None:
+        import joblib
+
+        tmp = path.with_name(f".{path.name}.tmp")
+        joblib.dump(self, tmp)
+        tmp.replace(path)
+
+    @staticmethod
+    def load(path: Path) -> TabularForecaster:
+        import joblib
+
+        return joblib.load(path)
+
+
+def train_gbdt(
+    basin: Basin,
+    model_dir: Path,
+    stride: int = 4,
+    max_rows: int = 600_000,
+    log=print,
+) -> Path:
+    """Fit GBDT+history exactly as in :func:`ablation_basin` and save it as
+    ``gbdt.joblib`` next to the network, ready to be frozen."""
+    t0 = time.time()
+    sensor = json.loads((model_dir / "card.json").read_text())["sensor"]
+    cube = basin.cube(sensor)
+    per = split_days(basin)
+    rng = np.random.default_rng(0)  # the same day sample as train_basin
+    tr = [int(d) for d in per["train"] if rng.random() < 1 / stride]
+    ref = Baselines.fit(cube, per["train"], [basin.date_of(d) for d in per["train"]])
+    loo = {y: ref.climatology(exclude_year=y) for y in ref.pos}
+    log(f"  {basin.id}: building {len(tr)} training days…")
+    X, Y, M = _training_rows(cube, basin, tr, loo, max_rows, seed=0)
+    tab = Tabular("gbdt", True).fit(X, Y, M)
+    out = model_dir / "gbdt.joblib"
+    TabularForecaster(tab, ref.climatology(), sensor).save(out)
+    log(f"  {basin.id}: {len(X):,} cells, saved {out} ({time.time() - t0:.0f}s)")
     return out
