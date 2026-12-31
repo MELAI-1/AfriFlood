@@ -117,7 +117,9 @@ class Trainer:
             z = self.model(b["x"], b.get("receiver"))
             tot += float(masked_bce(z, y, m)) * float(m.sum())
             n += float(m.sum())
-        return tot / max(n, 1.0)
+        # no observed cell in the validation period (e.g. a radar gap): nothing to
+        # select on, so the caller trains the configured epochs and keeps the last
+        return tot / n if n else float("nan")
 
     def fit(self, train: FloodTileDataset, val: FloodTileDataset, log=print) -> Trainer:
         torch.manual_seed(self.cfg.seed)
@@ -154,6 +156,8 @@ class Trainer:
                 f"  epoch {epoch + 1}/{self.cfg.epochs} train={tot / nb:.4f} "
                 f"val_nll={vl:.4f} ({time.time() - t0:.0f}s)"
             )
+            if np.isnan(vl):  # empty validation: no early stopping
+                continue
             if vl < best - 1e-5:
                 best, best_state, bad = vl, copy.deepcopy(self.model.state_dict()), 0
             else:

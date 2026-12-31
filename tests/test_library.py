@@ -133,3 +133,23 @@ def test_calibrate_without_validation_observations():
     cfg = af.training.TrainConfig(epochs=1)
     trainer = af.training.Trainer(af.models.AfriFloodNet(), cfg).fit(train, val)
     assert trainer.temperature > 0
+
+
+def test_empty_validation_trains_every_epoch():
+    """A radar gap can leave the validation period with no observed cell: the
+    validation loss is then undefined, and training must not stop early on it."""
+    import numpy as np
+
+    import afriflood as af
+
+    cube = af.datasets.make_synthetic_cube(n_days=120, size=16)
+    split = af.splits.make_split(cube, "lro", test_regions=["cameroon_like"])
+    train = af.datasets.FloodTileDataset(cube, split.train, split.train_pixels)
+    cube.obs_mask[:] = False  # the validation sees nothing
+    val = af.datasets.FloodTileDataset(cube, split.val, split.train_pixels)
+    cfg = af.training.TrainConfig(epochs=3, patience=1)
+    trainer = af.training.Trainer(af.models.AfriFloodNet(), cfg)
+    trainer.fit(train, val, log=lambda *_: None)
+    assert len(trainer.history) == 3
+    assert all(np.isnan(h["val_nll"]) for h in trainer.history)
+    assert trainer.temperature == 1.0
