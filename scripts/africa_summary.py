@@ -28,6 +28,10 @@ NAMES = {
     "tana": ("Lower Tana, Kenya", "East African"),
     "shire": ("Lower Shire, Malawi–Mozambique", "Southern African"),
     "okavango": ("Okavango Delta, Botswana", "Southern African"),
+    "niger_lokoja": ("Niger–Benue confluence, Nigeria", "Guinean"),
+    "oti": ("Oti River, Togo", "Sudanian"),
+    "pungwe_buzi": ("Pungwe–Buzi near Beira, Mozambique", "Southern African"),
+    "lower_limpopo": ("Lower Limpopo, Mozambique", "Southern African"),
 }
 
 

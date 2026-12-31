@@ -92,6 +92,10 @@ BASINS = {
     "tana": ("Lower Tana", "East African"),
     "shire": ("Lower Shire", "Southern African"),
     "okavango": ("Okavango Delta", "Southern African"),
+    "niger_lokoja": ("Niger–Benue (Lokoja)", "Guinean"),
+    "oti": ("Oti River", "Sudanian"),
+    "pungwe_buzi": ("Pungwe–Buzi", "Southern African"),
+    "lower_limpopo": ("Lower Limpopo", "Southern African"),
 }
 
 

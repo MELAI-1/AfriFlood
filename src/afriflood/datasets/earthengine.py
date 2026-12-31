@@ -96,6 +96,13 @@ REGIONS = {
         34.6, -17.6, 36.0, -16.4
     ),  # Lower Shire / Zambezi confluence, Malawi-Mozambique
     "okavango": Grid(22.2, -20.0, 23.6, -18.8),  # Okavango Delta, Botswana
+    # Added 2026-12-31 (docs/basins_ems.md): floodplains with independent
+    # Copernicus EMS flood maps, boxes placed on the EMS areas of interest
+    # before any satellite data of the box was extracted.
+    "niger_lokoja": Grid(5.62, 7.72, 7.02, 8.92),  # Niger-Benue confluence, Nigeria
+    "oti": Grid(-0.1, 9.73, 1.3, 10.93),  # Oti River, Togo
+    "pungwe_buzi": Grid(33.9, -20.2, 35.3, -19.0),  # Pungwe and Buzi near Beira
+    "lower_limpopo": Grid(32.7, -25.4, 34.1, -24.2),  # Lower Limpopo, Mozambique
 }
 
 
