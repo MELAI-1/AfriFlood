@@ -1,0 +1,254 @@
+[
+  {
+    "product": "EMSR561_AOI02_DEL_PRODUCT",
+    "aoi": "Bangula",
+    "activation": "https://mapping.emergency.copernicus.eu/activations/EMSR561/",
+    "ems_sensor": "Sentinel-1",
+    "ems_date": "2022-01-26",
+    "independent_of_s1": false,
+    "analysed_cells": 217,
+    "ems_flooded_cells": 38,
+    "s1": {
+      "best_share_of_cells_seen_within_3d": 1.0,
+      "compared": true,
+      "day_gap": 0,
+      "date": "2022-01-26",
+      "cells": 217,
+      "ems_flooded": 38,
+      "ours_flooded": 14,
+      "precision": 1.0,
+      "recall": 0.3684210526315789,
+      "f1": 0.5384615384615384,
+      "sensitivity_ems_frac_0.5": {
+        "cells": 217,
+        "ems_flooded": 25,
+        "ours_flooded": 14,
+        "precision": 0.8571428571428571,
+        "recall": 0.48,
+        "f1": 0.6153846153846154
+      },
+      "vs_any_water": {
+        "cells": 217,
+        "ems_flooded": 38,
+        "ours_flooded": 14,
+        "precision": 1.0,
+        "recall": 0.3684210526315789,
+        "f1": 0.5384615384615384
+      }
+    },
+    "s2": {
+      "best_share_of_cells_seen_within_3d": 0.0,
+      "compared": false
+    }
+  },
+  {
+    "product": "EMSR561_AOI03_DEL_PRODUCT",
+    "aoi": "Nsanje",
+    "activation": "https://mapping.emergency.copernicus.eu/activations/EMSR561/",
+    "ems_sensor": "COSMO-SkyMed",
+    "ems_date": "2022-01-29",
+    "independent_of_s1": true,
+    "analysed_cells": 203,
+    "ems_flooded_cells": 52,
+    "s1": {
+      "best_share_of_cells_seen_within_3d": 0.0,
+      "compared": false
+    },
+    "s2": {
+      "best_share_of_cells_seen_within_3d": 0.389,
+      "compared": true,
+      "day_gap": 1,
+      "date": "2022-01-30",
+      "cells": 79,
+      "ems_flooded": 43,
+      "ours_flooded": 25,
+      "precision": 1.0,
+      "recall": 0.5813953488372093,
+      "f1": 0.7352941176470589,
+      "sensitivity_ems_frac_0.5": {
+        "cells": 79,
+        "ems_flooded": 39,
+        "ours_flooded": 25,
+        "precision": 0.88,
+        "recall": 0.5641025641025641,
+        "f1": 0.6875
+      },
+      "vs_any_water": {
+        "cells": 79,
+        "ems_flooded": 43,
+        "ours_flooded": 25,
+        "precision": 1.0,
+        "recall": 0.5813953488372093,
+        "f1": 0.7352941176470589
+      }
+    }
+  },
+  {
+    "product": "EMSR654_AOI02_DEL_PRODUCT",
+    "aoi": "Mutarara",
+    "activation": "https://mapping.emergency.copernicus.eu/activations/EMSR654/",
+    "ems_sensor": "COSMO-SkyMed",
+    "ems_date": "2023-03-15",
+    "independent_of_s1": true,
+    "analysed_cells": 2346,
+    "ems_flooded_cells": 484,
+    "s1": {
+      "best_share_of_cells_seen_within_3d": 0.0,
+      "compared": false
+    },
+    "s2": {
+      "best_share_of_cells_seen_within_3d": 0.0,
+      "compared": false
+    }
+  },
+  {
+    "product": "EMSR654_AOI02_DEL_MONIT01",
+    "aoi": "Mutarara",
+    "activation": "https://mapping.emergency.copernicus.eu/activations/EMSR654/",
+    "ems_sensor": "RADARSAT-2",
+    "ems_date": "2023-03-16",
+    "independent_of_s1": true,
+    "analysed_cells": 1983,
+    "ems_flooded_cells": 605,
+    "s1": {
+      "best_share_of_cells_seen_within_3d": 0.0,
+      "compared": false
+    },
+    "s2": {
+      "best_share_of_cells_seen_within_3d": 0.435,
+      "compared": true,
+      "day_gap": 3,
+      "date": "2023-03-19",
+      "cells": 863,
+      "ems_flooded": 44,
+      "ours_flooded": 131,
+      "precision": 0.25190839694656486,
+      "recall": 0.75,
+      "f1": 0.37714285714285717,
+      "sensitivity_ems_frac_0.5": {
+        "cells": 863,
+        "ems_flooded": 12,
+        "ours_flooded": 131,
+        "precision": 0.07633587786259542,
+        "recall": 0.8333333333333334,
+        "f1": 0.13986013986013987
+      },
+      "vs_any_water": {
+        "cells": 863,
+        "ems_flooded": 224,
+        "ours_flooded": 131,
+        "precision": 0.8702290076335878,
+        "recall": 0.5089285714285714,
+        "f1": 0.6422535211267606
+      }
+    }
+  },
+  {
+    "product": "EMSR654_AOI02_DEL_MONIT02",
+    "aoi": "Mutarara",
+    "activation": "https://mapping.emergency.copernicus.eu/activations/EMSR654/",
+    "ems_sensor": "Sentinel-1",
+    "ems_date": "2023-03-17",
+    "independent_of_s1": false,
+    "analysed_cells": 2744,
+    "ems_flooded_cells": 970,
+    "s1": {
+      "best_share_of_cells_seen_within_3d": 0.0,
+      "compared": false
+    },
+    "s2": {
+      "best_share_of_cells_seen_within_3d": 0.311,
+      "compared": true,
+      "day_gap": 2,
+      "date": "2023-03-19",
+      "cells": 853,
+      "ems_flooded": 67,
+      "ours_flooded": 125,
+      "precision": 0.288,
+      "recall": 0.5373134328358209,
+      "f1": 0.375,
+      "sensitivity_ems_frac_0.5": {
+        "cells": 853,
+        "ems_flooded": 18,
+        "ours_flooded": 125,
+        "precision": 0.112,
+        "recall": 0.7777777777777778,
+        "f1": 0.1958041958041958
+      },
+      "vs_any_water": {
+        "cells": 853,
+        "ems_flooded": 239,
+        "ours_flooded": 125,
+        "precision": 0.904,
+        "recall": 0.47280334728033474,
+        "f1": 0.6208791208791209
+      }
+    }
+  },
+  {
+    "product": "EMSR654_AOI02_DEL_MONIT03",
+    "aoi": "Mutarara",
+    "activation": "https://mapping.emergency.copernicus.eu/activations/EMSR654/",
+    "ems_sensor": "RADARSAT-2",
+    "ems_date": "2023-03-23",
+    "independent_of_s1": true,
+    "analysed_cells": 2771,
+    "ems_flooded_cells": 776,
+    "s1": {
+      "best_share_of_cells_seen_within_3d": 0.376,
+      "compared": true,
+      "day_gap": -1,
+      "date": "2023-03-22",
+      "cells": 1043,
+      "ems_flooded": 66,
+      "ours_flooded": 81,
+      "precision": 0.1728395061728395,
+      "recall": 0.21212121212121213,
+      "f1": 0.19047619047619047,
+      "sensitivity_ems_frac_0.5": {
+        "cells": 1043,
+        "ems_flooded": 33,
+        "ours_flooded": 81,
+        "precision": 0.08641975308641975,
+        "recall": 0.21212121212121213,
+        "f1": 0.12280701754385964
+      },
+      "vs_any_water": {
+        "cells": 1043,
+        "ems_flooded": 263,
+        "ours_flooded": 81,
+        "precision": 1.0,
+        "recall": 0.30798479087452474,
+        "f1": 0.47093023255813954
+      }
+    },
+    "s2": {
+      "best_share_of_cells_seen_within_3d": 0.472,
+      "compared": true,
+      "day_gap": 1,
+      "date": "2023-03-24",
+      "cells": 557,
+      "ems_flooded": 26,
+      "ours_flooded": 85,
+      "precision": 0.2,
+      "recall": 0.6538461538461539,
+      "f1": 0.3063063063063063,
+      "sensitivity_ems_frac_0.5": {
+        "cells": 557,
+        "ems_flooded": 12,
+        "ours_flooded": 85,
+        "precision": 0.09411764705882353,
+        "recall": 0.6666666666666666,
+        "f1": 0.16494845360824742
+      },
+      "vs_any_water": {
+        "cells": 557,
+        "ems_flooded": 169,
+        "ours_flooded": 85,
+        "precision": 0.9647058823529412,
+        "recall": 0.48520710059171596,
+        "f1": 0.6456692913385826
+      }
+    }
+  }
+]

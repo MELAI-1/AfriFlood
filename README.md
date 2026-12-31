@@ -277,6 +277,21 @@ their own observation masks, and a HydroSHEDS drainage graph.
 | East African | Lower Tana (Kenya) · Shabelle at Beledweyne (Somalia) |
 | Southern African | Lower Shire (Malawi–Mozambique) · Okavango Delta (Botswana) |
 
+**Checked against independent flood maps.** Copernicus EMS mapped two floods
+in the Lower Shire box: cyclone Ana in January 2022 and cyclone Freddy in March
+2023, mostly from COSMO-SkyMed and RADARSAT-2 radar.
+`scripts/validate_ems.py` compares those maps with our labels
+([docs/ems_validation.md](docs/ems_validation.md)).
+
+- **Sentinel-1.** Our labels are never wrong when they say water (precision
+  100%), but they find only 31–37% of the water EMS mapped. They under-count
+  shallow and vegetated flooding.
+- **Sentinel-2.** Where it saw the ground, it is also precise (87–100%) and
+  finds about half (47–58%). Within three days of each event, it saw at most
+  47% of the cells.
+
+No EMS map covers the Bénoué or Ubangi boxes.
+
 ## What is inside
 
 | Module | Contents |
