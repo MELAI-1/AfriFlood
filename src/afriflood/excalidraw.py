@@ -173,8 +173,11 @@ def x_axis(
     fmt="{:.0%}",
     label: str = "",
     grid_to: float | None = None,
+    size: int = 14,
 ) -> None:
-    """Horizontal axis with ticks; optional light vertical grid up to ``grid_to``."""
+    """Horizontal axis with ticks; optional light vertical grid up to ``grid_to``.
+
+    ``size`` is the tick-label font size; the axis label is 4 px larger."""
     sc.line([(ax.a, y), (ax.b, y)], stroke=MUTED, stroke_width=1, roughness=0)
     for t in ticks:
         x = ax(t)
@@ -187,18 +190,38 @@ def x_axis(
                 stroke_style="dashed",
             )
         sc.text(
-            x, y + 8, fmt.format(t), size=14, align="center", font=NORMAL, color=INK_2
+            x, y + 8, fmt.format(t), size=size, align="center", font=NORMAL, color=INK_2
         )
     if label:
-        sc.text((ax.a + ax.b) / 2, y + 32, label, size=18, align="center", color=INK_2)
+        sc.text(
+            (ax.a + ax.b) / 2,
+            y + 2.3 * size,
+            label,
+            size=size + 4,
+            align="center",
+            color=INK_2,
+        )
 
 
-def legend(sc: Scene, x: float, y: float, items: list[tuple[str, str, str]]) -> None:
-    """``items`` = (label, colour, marker) with marker in {circle, diamond, square}."""
+def legend(
+    sc: Scene,
+    x: float,
+    y: float,
+    items: list[tuple[str, str, str]],
+    size: int = 16,
+    row: bool = False,
+    gap: float = 28,
+) -> None:
+    """``items`` = (label, colour, marker) with marker in {circle, diamond, square}.
+
+    Stacked by default; ``row=True`` lays the entries out left to right."""
+    cx = x
     for i, (lab, col, mk) in enumerate(items):
-        cy = y + i * 28
-        marker(sc, x + 8, cy + 10, col, mk)
-        sc.text(x + 24, cy, lab, size=16, color=INK_2)
+        cy = y if row else y + i * size * 1.75
+        marker(sc, cx + 8, cy + size * 0.62, col, mk, r=size * 0.42)
+        t = sc.text(cx + 24, cy, lab, size=size, color=INK_2)
+        if row:
+            cx += 24 + t["width"] + gap
 
 
 def marker(

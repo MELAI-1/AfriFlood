@@ -32,9 +32,11 @@
   const r = await fetch("/save?name=" + encodeURIComponent(name), { method: "POST", body: window.__svg });
   const png = await ExcalidrawLib.exportToBlob({
     elements: scene.elements,
-    appState: { ...scene.appState, exportBackground: true, exportWithDarkMode: false, exportScale: 2 },
+    appState: { ...scene.appState, exportBackground: true, exportWithDarkMode: false, exportScale: 3 },
     files: scene.files || {},
     mimeType: "image/png",
+    // 3x for print (about 550 dpi at one column); exportScale alone is ignored by 0.17
+    getDimensions: (w, h) => ({ width: w * 3, height: h * 3, scale: 3 }),
   });
   const r2 = await fetch("/save?name=" + encodeURIComponent(name.replace(/\.svg$/, ".png")), { method: "POST", body: png });
   window.__saved = [r.status, r2.status];
