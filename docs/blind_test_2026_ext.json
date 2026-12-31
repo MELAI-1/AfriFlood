@@ -1,0 +1,159 @@
+{
+  "year": 2026,
+  "frozen_at": "2026-12-31T10:01:44+00:00",
+  "code_commit": "199e0693e7921c9f82fc8b925caf07cb4424337d",
+  "library_version": "0.3.0",
+  "rules": {
+    "issue_days": "every day d of the target year such that CHIRPS rain exists for each of the 7 days d-6..d and d+7 is not after the last Sentinel-1 acquisition of the extraction",
+    "labels": "Sentinel-1, observed cells only (unobserved is not dry), frozen label settings",
+    "references": "climatology and persistence fitted on the frozen training period",
+    "intervals": "95 % paired block bootstrap over 30-day blocks, 1000 resamples",
+    "primary": "3-day PR-AUC: the model beats a reference in a basin if the 95 % interval of (model - reference) lies above 0",
+    "secondary": "same at 1 and 7 days, and for Brier skill",
+    "reporting": "all basins, horizons and metrics are reported, whatever the outcome"
+  },
+  "basins": {
+    "benoue": {
+      "model_sha256": "578a44a4073eb5261444e29a2b439f5827ebfaaea26ceb36a0022b7d55bf368e",
+      "gbdt_sha256": "f99c6f5c77ceef788c4d4ceafc73f4e968c245b1d7aca2489292ec156a605da8",
+      "sensor": "s1",
+      "train_period": [
+        "2015-01-31",
+        "2022-09-09"
+      ],
+      "history_inputs": true,
+      "calibration": null,
+      "data_end": "2025-12-31",
+      "labels": {
+        "min_obs_frac": 0.5,
+        "min_excess": 0.1,
+        "hand_max": 15.0,
+        "unreliable_months": [
+          3,
+          4,
+          5
+        ]
+      }
+    },
+    "ubangi": {
+      "model_sha256": "46ff2fc3a379270f3e897f35507cd53f60b8098c437ea857044ccaa9223a7043",
+      "gbdt_sha256": "5edc5d047e7bd17e1e916d3ad33c70b6f569b245e9843b30fb445d7481a2799a",
+      "sensor": "s1",
+      "train_period": [
+        "2015-01-31",
+        "2022-09-09"
+      ],
+      "history_inputs": true,
+      "calibration": null,
+      "data_end": "2025-12-31",
+      "labels": {
+        "min_obs_frac": 0.5,
+        "min_excess": 0.1,
+        "hand_max": 15.0,
+        "unreliable_months": []
+      }
+    },
+    "shire": {
+      "model_sha256": "4be8d5c841ad2f426f51bd0b94b72110e524a32708799dba0719f638592d7de2",
+      "gbdt_sha256": "bfa45b13a8acde4fed13f5c7ef950e084d2a40bb87ed027eb6f1c6627951e47a",
+      "sensor": "s1",
+      "train_period": [
+        "2015-01-31",
+        "2022-09-09"
+      ],
+      "history_inputs": true,
+      "calibration": null,
+      "data_end": "2025-12-31",
+      "labels": {
+        "min_obs_frac": 0.5,
+        "min_excess": 0.1,
+        "hand_max": 15.0,
+        "unreliable_months": []
+      }
+    },
+    "logone": {
+      "model_sha256": "7e8975eaa68e3cd8fbca5d66ca36e6950f8eeb612ddd485f5e67a616554f4e90",
+      "gbdt_sha256": "189a0f1c6638bca7925ebf3e2a0a384c115431814e7dde3f54032624327d6a45",
+      "sensor": "s1",
+      "train_period": [
+        "2015-01-31",
+        "2022-09-09"
+      ],
+      "history_inputs": true,
+      "calibration": null,
+      "data_end": "2025-12-31",
+      "labels": {
+        "min_obs_frac": 0.5,
+        "min_excess": 0.1,
+        "hand_max": 15.0,
+        "unreliable_months": []
+      }
+    },
+    "sudd": {
+      "model_sha256": "6e088a0e1f935b92b77c300dc1d3756aa4381fb7b89823435ddcd32c7809267d",
+      "gbdt_sha256": "9c79db1f53a668ca306bc057c978e4201455b171e46fbf4dc711bfc94627a055",
+      "sensor": "s1",
+      "train_period": [
+        "2015-01-31",
+        "2022-09-09"
+      ],
+      "history_inputs": true,
+      "calibration": null,
+      "data_end": "2025-12-31",
+      "labels": {
+        "min_obs_frac": 0.5,
+        "min_excess": 0.1,
+        "hand_max": 15.0,
+        "unreliable_months": [
+          2,
+          3,
+          4,
+          5,
+          8,
+          10
+        ]
+      }
+    },
+    "shabelle": {
+      "model_sha256": "2dafd733c88b487404ab2eafe3a74ef8a18da679a5c181a7a1e24f6cc02d3c40",
+      "gbdt_sha256": "fc30c48c1e302af541cb8cc842948c72af56834162602da27ec0bae29502be85",
+      "sensor": "s1",
+      "train_period": [
+        "2015-01-31",
+        "2022-09-09"
+      ],
+      "history_inputs": true,
+      "calibration": null,
+      "data_end": "2025-12-31",
+      "labels": {
+        "min_obs_frac": 0.5,
+        "min_excess": 0.1,
+        "hand_max": 15.0,
+        "unreliable_months": []
+      }
+    },
+    "okavango": {
+      "model_sha256": "d601f69b8f2a481ba7a2a87b8e9fef0bfae17ad102ac9eb758ddc9b62ae56615",
+      "gbdt_sha256": "314078b29795cbe65ccc6f16e9ec171d7cc1933a9a58140aadde82c66df55f81",
+      "sensor": "s1",
+      "train_period": [
+        "2015-01-31",
+        "2022-09-09"
+      ],
+      "history_inputs": true,
+      "calibration": null,
+      "data_end": "2025-12-31",
+      "labels": {
+        "min_obs_frac": 0.5,
+        "min_excess": 0.1,
+        "hand_max": 15.0,
+        "unreliable_months": [
+          6,
+          7,
+          10,
+          11
+        ]
+      }
+    }
+  }
+}
