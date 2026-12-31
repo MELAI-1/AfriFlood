@@ -342,6 +342,22 @@ def cmd_audit(args) -> int:
     return 0
 
 
+def cmd_ablation(args) -> int:
+    from afriflood.service.ablation import ablation_basin
+
+    store = _store(args)
+    d = store.settings.model_dir / args.basin
+    if not (d / "model.pt").exists():
+        sys.exit(
+            f"{args.basin}: no model yet; run: afriflood train --basin {args.basin}"
+        )
+    a = ablation_basin(
+        store.get(args.basin), d, n_boot=args.boot, log=lambda m: print(m, flush=True)
+    )
+    print(f"written: {d / 'ablation.json'} ({a['seconds']:.0f}s)")
+    return 0
+
+
 def cmd_evaluate(args) -> int:
     from afriflood.service.model import rescore
 
@@ -674,6 +690,15 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--basin", required=True)
     p.add_argument("--boot", type=int, default=200, help="bootstrap resamples")
     p.set_defaults(fn=cmd_audit)
+
+    p = sub.add_parser(
+        "ablation",
+        parents=[common],
+        help="logistic / gradient boosting on the same inputs (development period)",
+    )
+    p.add_argument("--basin", required=True)
+    p.add_argument("--boot", type=int, default=200, help="bootstrap resamples")
+    p.set_defaults(fn=cmd_ablation)
 
     p = sub.add_parser("forecast", parents=[common], help="hindcast one issue date")
     p.add_argument("--basin", required=True)

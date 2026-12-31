@@ -145,6 +145,24 @@ references everywhere (3-day PR-AUC 0.34, 0.46 and 0.21); `afriflood train
 --no-history` reproduces it. The app shows the comparison for each basin and
 lead time.
 
+**It is the inputs, not the network.** `afriflood ablation --basin X` trains
+logistic regression and gradient-boosted trees per cell on exactly the same
+days, labels and inputs, with and without the history channels, and scores
+them on the same cells (2023–2025 only). PR-AUC at 3 days:
+
+| Basin | AfriFlood-Net | Gradient boosting + history | Logistic + history | Gradient boosting, no history |
+|---|---|---|---|---|
+| Bénoué | 0.86 | **0.87** | 0.86 | 0.57 |
+| Ubangi | 0.91 | **0.94** | 0.92 | 0.67 |
+| Lower Shire | 0.70 | **0.74** | 0.66 | 0.34 |
+
+Across the nine basin and lead pairs, gradient boosting with history is
+significantly better than the network in five and never significantly worse.
+Every model without history is weak. What a flood model needs here is each
+cell's history; the architecture adds nothing measurable on top of it. Only the
+network was frozen for the 2026 blind test, so comparing model classes on
+unseen data needs the next year.
+
 `afriflood audit --basin X` checks each model three ways:
 
 - **No look-ahead.** The model is rerun on data cut off at the issue date, and

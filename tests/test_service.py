@@ -217,3 +217,30 @@ def test_calibrated_model_round_trip(env, tmp_path) -> None:
     assert np.all(out["lower"] <= out["mean"] + 1e-6)
     assert np.all(out["mean"] <= out["upper"] + 1e-6)
     assert not np.allclose(out["mean"], raw["mean"])
+
+
+def test_tabular_ablation_uses_the_same_inputs_and_is_monotone(env) -> None:
+    from afriflood.service.ablation import Tabular, ablation_basin, features
+    from afriflood.service.baselines import N_HISTORY
+
+    b = BasinStore(env).get(DEMO_ID)
+    cube = b.cube()
+    day = int(cube.valid_issue_days()[10])
+    clim = np.full((3,) + cube.shape, 0.1, np.float32)
+    with_h, without = features(cube, day, clim), features(cube, day, None)
+    assert with_h.shape[0] == cube.shape[0] * cube.shape[1]
+    assert with_h.shape[1] - without.shape[1] == N_HISTORY
+    np.testing.assert_array_equal(with_h[:, : without.shape[1]], without)
+
+    rng = np.random.default_rng(0)
+    X = rng.normal(size=(400, 4))
+    Y = rng.random((400, 3)) < 0.3
+    M = np.ones((400, 3), bool)
+    p = Tabular("logistic", False).fit(X, Y, M).predict(X[:6], (2, 3))
+    assert p.shape == (3, 2, 3) and np.all(np.diff(p, axis=0) >= 0)
+
+    out = ablation_basin(b, env.model_dir / DEMO_ID, max_rows=3000, n_boot=5)
+    assert (env.model_dir / DEMO_ID / "ablation.json").exists()
+    for row in out["horizons"].values():
+        assert {"model", "gbdt+history", "logistic"} <= set(row["scores"])
+        assert "model_minus_gbdt+history" in row["bootstrap"]
