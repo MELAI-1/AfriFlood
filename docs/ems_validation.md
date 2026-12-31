@@ -24,6 +24,20 @@ and recall are those of our 1 km label against EMS, on the cells our sensor saw.
 | shire | Mutarara | RADARSAT-2 2023-03-23 | S2 | +1 d | 557 | 20% | 65% | 96% | 49% |
 | shabelle | Beledweyne | Pleiades-1A-1B 2019-11-03 | S1 | – | not seen (best 0% of cells within ±3 d) | | | | |
 | shabelle | Beledweyne | Pleiades-1A-1B 2019-11-03 | S2 | – | not seen (best 56% of cells within ±3 d) | | | | |
+| niger_lokoja | Pategi | COSMO-SkyMed 2018-09-20 | S1 | +1 d | 610 | 100% | 66% | 100% | 65% |
+| niger_lokoja | Pategi | COSMO-SkyMed 2018-09-20 | S2 | – | not seen (best 0% of cells within ±3 d) | | | | |
+| niger_lokoja | Lokoja | COSMO-SkyMed 2018-09-20 | S1 | +2 d | 747 | 88% | 47% | 100% | 49% |
+| niger_lokoja | Lokoja | COSMO-SkyMed 2018-09-20 | S2 | – | not seen (best 0% of cells within ±3 d) | | | | |
+| oti | Oti River | Sentinel-1 2020-10-14 (same sensor) | S1 | +0 d | 2640 | 99% | 63% | 100% | 62% |
+| oti | Oti River | Sentinel-1 2020-10-14 (same sensor) | S2 | -1 d | 2487 | 83% | 94% | 84% | 94% |
+| pungwe_buzi | Beira NW | Pleiades-1A-1B 2019-01-24 | S1 | – | not seen (best 0% of cells within ±3 d) | | | | |
+| pungwe_buzi | Beira NW | Pleiades-1A-1B 2019-01-24 | S2 | – | not seen (best 0% of cells within ±3 d) | | | | |
+| pungwe_buzi | Beira | COSMO-SkyMed 2019-03-11 | S1 | – | not seen (best 0% of cells within ±3 d) | | | | |
+| pungwe_buzi | Beira | COSMO-SkyMed 2019-03-11 | S2 | – | not seen (best 0% of cells within ±3 d) | | | | |
+| pungwe_buzi | Beira | COSMO-SkyMed 2019-03-16 | S1 | – | not seen (best 0% of cells within ±3 d) | | | | |
+| pungwe_buzi | Beira | COSMO-SkyMed 2019-03-16 | S2 | – | not seen (best 0% of cells within ±3 d) | | | | |
+| pungwe_buzi | Mafambisse | RADARSAT-2 2019-03-22 | S1 | – | not seen (best 0% of cells within ±3 d) | | | | |
+| pungwe_buzi | Mafambisse | RADARSAT-2 2019-03-22 | S2 | – | not seen (best 0% of cells within ±3 d) | | | | |
 
 "Any water" adds the water EMS mapped on its pre-event images (rivers in the
 rainy season), which EMS does not call flood but our labels do, since they
@@ -32,4 +46,4 @@ scores, as a diagnostic.
 
 EMS maps: © European Union, Copernicus Emergency Management Service.
 
-Activations: [EMSR404](https://mapping.emergency.copernicus.eu/activations/EMSR404/), [EMSR561](https://mapping.emergency.copernicus.eu/activations/EMSR561/), [EMSR654](https://mapping.emergency.copernicus.eu/activations/EMSR654/).
+Activations: [EMSR314](https://mapping.emergency.copernicus.eu/activations/EMSR314/), [EMSR339](https://mapping.emergency.copernicus.eu/activations/EMSR339/), [EMSR346](https://mapping.emergency.copernicus.eu/activations/EMSR346/), [EMSR348](https://mapping.emergency.copernicus.eu/activations/EMSR348/), [EMSR404](https://mapping.emergency.copernicus.eu/activations/EMSR404/), [EMSR470](https://mapping.emergency.copernicus.eu/activations/EMSR470/), [EMSR561](https://mapping.emergency.copernicus.eu/activations/EMSR561/), [EMSR654](https://mapping.emergency.copernicus.eu/activations/EMSR654/).
