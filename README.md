@@ -172,10 +172,22 @@ the option stays experimental. Calibrating from several held-out years is the
 next step.
 
 These 2023–2025 scores have informed design choices, so they are no longer
-blind. The three models are now frozen for a one-shot test on 2026, a year
-they have never seen. The fingerprints and scoring rules were published before
-any 2026 data were extracted:
-[docs/blind_test_2026.md](docs/blind_test_2026.md).
+blind. The three models were therefore frozen and scored once on 2026, a year
+they had never seen. The fingerprints and rules
+([docs/blind_test_2026.md](docs/blind_test_2026.md)) were published before any
+2026 data were extracted. **On January–November 2026, the 3-day PR-AUC beats
+both references in all three basins**, with 95 % intervals above 0:
+
+| Basin | Model | Climatology | Persistence |
+|---|---|---|---|
+| Bénoué | **0.82** | 0.72 | 0.63 |
+| Ubangi | **0.90** | 0.85 | 0.74 |
+| Lower Shire | **0.75** | 0.54 | 0.61 |
+
+Brier skill beats climatology everywhere. It is not significantly better than
+persistence on the Bénoué and the Lower Shire. The ensemble range is still not
+a calibrated interval. Full results:
+[docs/results_blind_2026.md](docs/results_blind_2026.md).
 
 ```bash
 afriflood demo          # synthetic basin + small model + web app: http://127.0.0.1:8000
