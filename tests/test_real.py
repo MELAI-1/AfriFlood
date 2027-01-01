@@ -122,3 +122,16 @@ def test_robustness_sweep_resumes(tmp_path):
         json.loads(x) for x in (tmp_path / "rob/toy.jsonl").read_text().splitlines()
     ]
     assert len(rows) == 2 and rows[0]["is_default"]  # paper setting first, no rerun
+
+
+def test_sea_pixels_of_chirps_count_as_no_rain(tmp_path):
+    """Earth Engine gives -inf where the land-only CHIRPS is masked (the sea of a
+    coastal box); one such cell must not turn every input into NaN."""
+    raw_dir = _fake_raw(tmp_path)
+    z = dict(np.load(raw_dir / "2020.npz"))
+    z["rain"][:, -3:, -3:] = -np.inf
+    np.savez(raw_dir / "2020.npz", **z)
+    raw = load_raw(raw_dir)
+    assert np.isfinite(raw["rain"]).all() and (raw["rain"][:366, -3:, -3:] == 0).all()
+    cube = build_real_cube(raw, sensor="s1", max_false_alarm=None)
+    assert np.isfinite(cube.rain_obs).all() and np.isfinite(cube.rain_fcst).all()

@@ -50,7 +50,10 @@ def load_raw(raw_dir: str | Path) -> dict:
     for y in years:
         z = np.load(raw_dir / f"{y}.npz")
         idx = [(date.fromisoformat(d) - t0).days for d in z["rain_days"]]
-        rain[idx] = z["rain"]
+        r = z["rain"]
+        # CHIRPS is land-only: Earth Engine returns -inf for its masked sea
+        # pixels (coastal boxes). No rain falls on land there, so count it as 0.
+        rain[idx] = np.where(np.isneginf(r), 0.0, r)
         for s in SENSORS:
             sensors[s]["water"].append(z[f"{s}_water"])
             sensors[s]["obs"].append(z[f"{s}_obs"])
