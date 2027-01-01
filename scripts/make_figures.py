@@ -5,8 +5,7 @@
 Numbers are read from:
 - runs/real_<region>/label_bias.json (one per basin);
 - runs/narval_report/metrics.csv;
-- docs/results_blind_2026.json and, when it exists,
-  docs/results_blind_2026_ext.json (the frozen blind tests).
+- docs/results_blind_2026*.json (the frozen blind tests), when they exist.
 
 Nothing is typed in by hand.
 
@@ -33,6 +32,7 @@ import matplotlib as mpl
 
 mpl.use("pdf")
 import matplotlib.pyplot as plt  # noqa: E402
+from matplotlib.transforms import blended_transform_factory  # noqa: E402
 
 OUT = Path("paper/figures")
 COL = 3.3  # inches, one column of acmart sigconf (241 pt)
@@ -92,7 +92,7 @@ BASINS = {
     "tana": ("Lower Tana", "East African"),
     "shire": ("Lower Shire", "Southern African"),
     "okavango": ("Okavango Delta", "Southern African"),
-    "niger_lokoja": ("Niger–Benue (Lokoja)", "Guinean"),
+    "niger_lokoja": ("Niger at Lokoja", "Guinean"),
     "oti": ("Oti River", "Sudanian"),
     "pungwe_buzi": ("Pungwe–Buzi", "Southern African"),
     "lower_limpopo": ("Lower Limpopo", "Southern African"),
@@ -279,35 +279,65 @@ def fig_synthetic(path: Path = Path("runs/narval_report/metrics.csv")) -> Path |
 
 
 # ----------------------------------------------------------------------------- fig 5
+BLIND_FILES = (
+    "results_blind_2026.json",
+    "results_blind_2026_ext.json",
+    "results_blind_2026_ems.json",
+)
+# Radar tier of each blind-tested basin (docs/africa_label_bias.md).
+BLIND_GROUPS = (
+    (
+        "Corroborated by Sentinel-2",
+        ("benoue", "ubangi", "shire", "niger_lokoja", "oti", "lower_limpopo"),
+    ),
+    ("Screened only", ("logone", "sudd", "shabelle", "okavango")),
+)
+
+
 def load_blind() -> dict:
     res: dict = {}
-    for name in ("results_blind_2026.json", "results_blind_2026_ext.json"):
+    for name in BLIND_FILES:
         p = Path("docs") / name
         if p.exists():
-            for b, r in json.loads(p.read_text()).items():
-                res.setdefault(b, r)
+            # later files re-run earlier basins with more models: they win
+            res.update(json.loads(p.read_text()))
     return res
 
 
-def fig_blind() -> Path | None:
-    """Blind test 2026: PR-AUC of the frozen model (95% CI) vs the two references."""
+def fig_blind(lead: str = "3d") -> Path | None:
+    """Blind test 2026 at one lead: PR-AUC of the frozen network (95% CI), the
+    frozen gradient-boosting model and the two references, one row per basin."""
     res = load_blind()
-    order = [b for b in BASINS if b in res]
-    if not order:
+    groups = [(t, [b for b in bs if b in res]) for t, bs in BLIND_GROUPS]
+    groups = [(t, bs) for t, bs in groups if bs]
+    if not groups:
         return None
-    horizons = ("1d", "3d", "7d")
-    n = len(order) * len(horizons) + (len(order) - 1) * 0.6
-    fig, ax = plt.subplots(figsize=(COL, 0.55 + 0.155 * n + 0.45))
-    y, ticks, labels, groups = 0.0, [], [], []
-    for b in order:
-        top = y
-        for h in horizons:
-            s = res[b]["horizons"][h]["scores"]
+    rows = sum(len(bs) for _, bs in groups) + 1.2 * len(groups)
+    fig, ax = plt.subplots(figsize=(COL, 0.62 + 0.19 * rows + 0.4))
+    y, ticks, labels, heads = 0.0, [], [], []
+    for title, bs in groups:
+        heads.append((y, title))
+        y += 1.0
+        for b in bs:
+            s = res[b]["horizons"][lead]["scores"]
             m, (lo, hi) = s["model"]["pr_auc"], s["model"]["pr_auc_ci"]
             c, p = s["climatology"]["pr_auc"], s["persistence"]["pr_auc"]
             ax.plot([max(c, p), m], [y, y], color=GREY, lw=1.2, zorder=1)
             ax.plot(c, y, "s", color=ORANGE, ms=4, zorder=2, label="climatology")
             ax.plot(p, y, "D", color=GREEN, ms=3.6, zorder=2, label="persistence")
+            g = res[b].get("net_vs_gbdt", {}).get(lead)
+            if g:
+                ax.plot(
+                    g["gbdt"]["pr_auc"],
+                    y,
+                    "^",
+                    mfc="white",
+                    mec=PURPLE,
+                    mew=1.0,
+                    ms=4.2,
+                    zorder=4,
+                    label="gradient boosting",
+                )
             ax.errorbar(
                 m,
                 y,
@@ -322,33 +352,50 @@ def fig_blind() -> Path | None:
                 label="AfriFlood-Net, 95% CI",
             )
             ticks.append(y)
-            labels.append(h.replace("d", " d"))
+            labels.append(BASINS[b][0])
             y += 1
-        groups.append(((top + y - 1) / 2, BASINS[b][0]))
-        y += 0.6
+        y += 0.2
     ax.set_yticks(ticks, labels)
-    ax.invert_yaxis()
-    ax.set_xlim(0.4, 1.0)
-    ax.set_xlabel("PR-AUC, blind year 2026")
+    ax.set_ylim(y - 0.2, -0.8)
+    ax.set_xlim(0.15, 1.0)
+    ax.set_xlabel(f"PR-AUC at {lead.replace('d', ' days')}, blind year 2026")
     ax.spines["left"].set_visible(False)
-    for yc, name in groups:
+    for yh, title in heads:
         ax.text(
-            -0.13,
-            yc,
-            name,
-            transform=ax.get_yaxis_transform(),
-            ha="right",
+            0.02,
+            yh,
+            title,
+            transform=blended_transform_factory(fig.transFigure, ax.transData),
+            ha="left",
             va="center",
-            fontsize=8,
+            fontsize=7.5,
+            style="italic",
         )
     h, lab = ax.get_legend_handles_labels()
     keep = {}
     for hh, ll in zip(h, lab, strict=True):
         keep.setdefault(ll, hh)
-    names = ["AfriFlood-Net, 95% CI", "climatology", "persistence"]
-    top_legend(fig, [keep[k] for k in names], names)
+    names = [
+        k
+        for k in (
+            "AfriFlood-Net, 95% CI",
+            "gradient boosting",
+            "climatology",
+            "persistence",
+        )
+        if k in keep
+    ]
+    fig.legend(
+        [keep[k] for k in names],
+        names,
+        ncol=2,
+        loc="upper center",
+        bbox_to_anchor=(0.6, 1.0),
+        borderaxespad=0.1,
+        columnspacing=0.9,
+    )
     H = fig.get_figheight()
-    fig.subplots_adjust(left=0.38, right=0.95, top=1 - 0.32 / H, bottom=0.42 / H)
+    fig.subplots_adjust(left=0.36, right=0.96, top=1 - 0.42 / H, bottom=0.4 / H)
     return save(fig, "fig5_blind_2026")
 
 

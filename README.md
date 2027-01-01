@@ -34,20 +34,20 @@ benchmark and a PyTorch library that keep three things apart:
 
 ## Key findings
 
-Ten river floodplains, six African flood regimes, 2015–2025
+Fourteen river floodplains, seven African flood regimes, 2015–2025
 ([full table](docs/africa_label_bias.md)).
 
 <p align="center">
-  <img alt="Share of Sentinel-2 acquisitions on which a cell is observed, after dry days vs heavy rain, for ten African basins" src="assets/figures/fig2_africa_label_bias.png" width="820">
+  <img alt="Share of Sentinel-2 acquisitions on which a cell is observed, after dry days vs heavy rain, for fourteen African basins" src="assets/figures/fig2_africa_label_bias.png" width="820">
 </p>
 
 - **Optical satellites lose sight of the ground when it rains, in every basin.**
   The median share of cells Sentinel-2 observes falls from **42%** after dry days
   to **17%** after ≥ 20 mm of rain. This measurement needs no flood reference.
 - **Where radar is a trustworthy reference, optical imagery misses most
-  post-storm floods.** Bénoué, Ubangi and Lower Shire pass a physical screen,
-  and there radar and optical agree (80–89%). In these basins, Sentinel-2 never
-  sees **85–91%** of the radar-detected flood cell-days that follow heavy rain.
+  post-storm floods.** In six basins radar passes a physical screen and
+  radar and optical agree (65–95%). In these basins, Sentinel-2 never
+  sees **71–91%** of the radar-detected flood cell-days that follow heavy rain.
   A naive "unobserved = dry" pipeline mislabels **50–73%** of flood-season flood
   windows.
 <p align="center">
@@ -59,9 +59,9 @@ Ten river floodplains, six African flood regimes, 2015–2025
 </p>
 
 - **Radar is not automatically ground truth.** A standard backscatter threshold
-  fails a physical false-alarm screen in 3 of 10 basins, mostly arid ones,
-  where sand looks like water. In 4 more it is not corroborated by optical
-  imagery.
+  fails a physical false-alarm screen in 4 of 14 basins: three arid ones,
+  where sand looks like water, and the coastal Pungwe–Buzi. In 4 more it is not
+  corroborated by optical imagery.
 
 Results of the pre-registered tests are reported as they came out, including
 null and inverted ones:
@@ -159,9 +159,8 @@ them on the same cells (2023–2025 only). PR-AUC at 3 days:
 Across the nine basin and lead pairs, gradient boosting with history is
 significantly better than the network in five and never significantly worse.
 Every model without history is weak. What a flood model needs here is each
-cell's history; the architecture adds nothing measurable on top of it. Only the
-network was frozen for the 2026 blind test, so comparing model classes on
-unseen data needs the next year.
+cell's history; the architecture adds nothing measurable on top of it. The
+extended 2026 blind test below confirms this on unseen data: the two tie.
 
 `afriflood audit --basin X` checks each model three ways:
 
@@ -206,6 +205,39 @@ Brier skill beats climatology everywhere. It is not significantly better than
 persistence on the Bénoué and the Lower Shire. The ensemble range is still not
 a calibrated interval. Full results:
 [docs/results_blind_2026.md](docs/results_blind_2026.md).
+
+**Extended to ten basins.** After these results we froze seven more networks,
+and a gradient-boosting model in every basin, each manifest pushed before the
+2026 data of its basins were extracted
+([extension](docs/blind_test_2026_ext.md), [EMS basins](docs/basins_ems.md)).
+The choice to extend followed a positive result, so these are frozen tests,
+not pre-registered ones. 3-day PR-AUC on 2026:
+
+| Basin | Radar tier | Network | Gradient boosting | Climatology | Persistence |
+|---|---|---|---|---|---|
+| Bénoué | corroborated | **0.82** | 0.83 | 0.72 | 0.63 |
+| Ubangi | corroborated | **0.90** | 0.91 | 0.85 | 0.74 |
+| Lower Shire | corroborated | **0.75** | 0.76 | 0.54 | 0.61 |
+| Niger at Lokoja | corroborated | **0.66** | 0.61 | 0.58 | 0.42 |
+| Oti River | corroborated | **0.56** | 0.57 | 0.48 | 0.34 |
+| Lower Limpopo | corroborated | **0.80** | 0.78 | 0.46 | 0.67 |
+| Logone | screened | **0.83** | 0.82 | 0.77 | 0.63 |
+| Sudd | screened | **0.75** | 0.73 | 0.42 | 0.60 |
+| Shabelle | screened | **0.78** | 0.77 | 0.70 | 0.48 |
+| Okavango | screened | **0.38** | 0.34 | 0.21 | 0.27 |
+
+- **The network beats both references in all ten basins**, at all three lead
+  times (30 of 30 intervals above 0 for each reference).
+- **Gradient boosting ties it.** We had predicted that gradient boosting would
+  be no worse anywhere and better in some basins. At 3 days the difference is
+  not significant in 9 of 10 basins (the network is better on the Lower
+  Limpopo). Over all leads, gradient boosting is better in 2 of 30 basin–lead
+  pairs and the network in 4.
+- "Screened" basins score on a radar label that optical imagery confirms less
+  often, so their numbers are less certain.
+
+Full results: [extension](docs/results_blind_2026_ext.md),
+[EMS basins](docs/results_blind_2026_ems.md).
 
 ```bash
 afriflood demo          # synthetic basin + small model + web app: http://127.0.0.1:8000
@@ -264,31 +296,40 @@ evidence of real-world forecast skill.
 
 ## Basins
 
-Ten river floodplains, each a 1.4° × 1.2° box at 0.01° (≈ 1 km), daily
+Fourteen river floodplains, each a 1.4° × 1.2° box at 0.01° (≈ 1 km), daily
 2015–2025. Each carries CHIRPS rain, Sentinel-1 and Sentinel-2 flood labels with
 their own observation masks, and a HydroSHEDS drainage graph.
 
 | Regime | Basins |
 |---|---|
 | Sahelian | Inner Niger Delta (Mali) · Niger at Niamey (Niger) |
-| Sudanian | Bénoué at Garoua (Cameroon) · Logone floodplain (Cameroon–Chad) |
+| Sudanian | Bénoué at Garoua (Cameroon) · Logone floodplain (Cameroon–Chad) · Oti River (Togo) |
+| Guinean | Niger–Benue confluence at Lokoja (Nigeria) |
 | Nilotic | Sudd wetland (South Sudan) |
 | Equatorial | Ubangi at Impfondo (Congo) |
 | East African | Lower Tana (Kenya) · Shabelle at Beledweyne (Somalia) |
-| Southern African | Lower Shire (Malawi–Mozambique) · Okavango Delta (Botswana) |
+| Southern African | Lower Shire (Malawi–Mozambique) · Okavango Delta (Botswana) · Pungwe–Buzi near Beira (Mozambique) · Lower Limpopo (Mozambique) |
 
-**Checked against independent flood maps.** Copernicus EMS mapped two floods
-in the Lower Shire box: cyclone Ana in January 2022 and cyclone Freddy in March
-2023, mostly from COSMO-SkyMed and RADARSAT-2 radar.
-`scripts/validate_ems.py` compares those maps with our labels
+The last four were added where Copernicus EMS had mapped a flood, with the rule
+and boxes fixed before their data were extracted
+([docs/basins_ems.md](docs/basins_ems.md)).
+
+**Checked against independent flood maps.** Copernicus EMS delineated floods
+in six of our boxes, from 0.5–10 m imagery (COSMO-SkyMed, RADARSAT-2, Pléiades
+or Sentinel-1). `scripts/validate_ems.py` compares all 16 maps with our labels
+from the nearest day within ±3 days
 ([docs/ems_validation.md](docs/ems_validation.md)).
 
-- **Sentinel-1.** Our labels are never wrong when they say water (precision
-  100%), but they find only 31–37% of the water EMS mapped. They under-count
-  shallow and vegetated flooding.
-- **Sentinel-2.** Where it saw the ground, it is also precise (87–100%) and
-  finds about half (47–58%). Within three days of each event, it saw at most
-  47% of the cells.
+- **Sentinel-1.** When our label says water, EMS mapped water there too
+  (precision 100%). Against EMS "flood" alone precision is lower (17–100%),
+  because EMS counts rivers already high before the event as pre-event water.
+  Our label finds only 14–65% of the water EMS mapped: it under-counts shallow
+  and vegetated flooding. On the Niger at Lokoja (COSMO-SkyMed, independent of
+  our sensor) it finds 49–65%.
+- **Sentinel-2.** Where it saw the ground, it is also precise (84–100%) and
+  finds 47–94%. It saw none of the cells within three days of the Lokoja maps.
+- **Not seen.** The Pungwe–Buzi maps (cyclone Idai, 2019) and the Shabelle map
+  had no Sentinel-1 or Sentinel-2 view of ours within three days.
 
 No EMS map covers the Bénoué or Ubangi boxes.
 

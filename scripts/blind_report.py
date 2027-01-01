@@ -23,7 +23,7 @@ NAMES = {
     "sudd": "Sudd",
     "shabelle": "Shabelle",
     "okavango": "Okavango",
-    "niger_lokoja": "Niger–Benue (Lokoja)",
+    "niger_lokoja": "Niger at Lokoja",
     "oti": "Oti",
     "lower_limpopo": "Lower Limpopo",
 }
