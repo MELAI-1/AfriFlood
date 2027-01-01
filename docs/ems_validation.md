@@ -38,6 +38,10 @@ and recall are those of our 1 km label against EMS, on the cells our sensor saw.
 | pungwe_buzi | Beira | COSMO-SkyMed 2019-03-16 | S2 | – | not seen (best 0% of cells within ±3 d) | | | | |
 | pungwe_buzi | Mafambisse | RADARSAT-2 2019-03-22 | S1 | – | not seen (best 0% of cells within ±3 d) | | | | |
 | pungwe_buzi | Mafambisse | RADARSAT-2 2019-03-22 | S2 | – | not seen (best 0% of cells within ±3 d) | | | | |
+| lower_limpopo | Limpopo Mouth | Sentinel-1 2021-01-24 (same sensor) | S1 | +0 d | 4200 | 52% | 23% | 100% | 14% |
+| lower_limpopo | Limpopo Mouth | Sentinel-1 2021-01-24 (same sensor) | S2 | – | not seen (best 0% of cells within ±3 d) | | | | |
+| lower_limpopo | Bilene | Pleiades-1A-1B 2023-02-16 | S1 | -3 d | 60 | – | – | – | 0% |
+| lower_limpopo | Bilene | Pleiades-1A-1B 2023-02-16 | S2 | – | not seen (best 0% of cells within ±3 d) | | | | |
 
 "Any water" adds the water EMS mapped on its pre-event images (rivers in the
 rainy season), which EMS does not call flood but our labels do, since they
@@ -46,4 +50,4 @@ scores, as a diagnostic.
 
 EMS maps: © European Union, Copernicus Emergency Management Service.
 
-Activations: [EMSR314](https://mapping.emergency.copernicus.eu/activations/EMSR314/), [EMSR339](https://mapping.emergency.copernicus.eu/activations/EMSR339/), [EMSR346](https://mapping.emergency.copernicus.eu/activations/EMSR346/), [EMSR348](https://mapping.emergency.copernicus.eu/activations/EMSR348/), [EMSR404](https://mapping.emergency.copernicus.eu/activations/EMSR404/), [EMSR470](https://mapping.emergency.copernicus.eu/activations/EMSR470/), [EMSR561](https://mapping.emergency.copernicus.eu/activations/EMSR561/), [EMSR654](https://mapping.emergency.copernicus.eu/activations/EMSR654/).
+Activations: [EMSR314](https://mapping.emergency.copernicus.eu/activations/EMSR314/), [EMSR339](https://mapping.emergency.copernicus.eu/activations/EMSR339/), [EMSR346](https://mapping.emergency.copernicus.eu/activations/EMSR346/), [EMSR348](https://mapping.emergency.copernicus.eu/activations/EMSR348/), [EMSR404](https://mapping.emergency.copernicus.eu/activations/EMSR404/), [EMSR470](https://mapping.emergency.copernicus.eu/activations/EMSR470/), [EMSR495](https://mapping.emergency.copernicus.eu/activations/EMSR495/), [EMSR561](https://mapping.emergency.copernicus.eu/activations/EMSR561/), [EMSR650](https://mapping.emergency.copernicus.eu/activations/EMSR650/), [EMSR654](https://mapping.emergency.copernicus.eu/activations/EMSR654/).

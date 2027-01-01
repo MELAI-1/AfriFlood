@@ -504,5 +504,91 @@
       "best_share_of_cells_seen_within_3d": 0.0,
       "compared": false
     }
+  },
+  {
+    "product": "EMSR495_AOI01_DEL_PRODUCT",
+    "basin": "lower_limpopo",
+    "aoi": "Limpopo Mouth",
+    "activation": "https://mapping.emergency.copernicus.eu/activations/EMSR495/",
+    "ems_sensor": "Sentinel-1",
+    "ems_date": "2021-01-24",
+    "independent_of_s1": false,
+    "analysed_cells": 4200,
+    "ems_flooded_cells": 251,
+    "s1": {
+      "best_share_of_cells_seen_within_3d": 1.0,
+      "compared": true,
+      "day_gap": 0,
+      "date": "2021-01-24",
+      "cells": 4200,
+      "ems_flooded": 251,
+      "ours_flooded": 112,
+      "precision": 0.5178571428571429,
+      "recall": 0.23107569721115537,
+      "f1": 0.31955922865013775,
+      "sensitivity_ems_frac_0.5": {
+        "cells": 4200,
+        "ems_flooded": 29,
+        "ours_flooded": 112,
+        "precision": 0.10714285714285714,
+        "recall": 0.41379310344827586,
+        "f1": 0.1702127659574468
+      },
+      "vs_any_water": {
+        "cells": 4200,
+        "ems_flooded": 824,
+        "ours_flooded": 112,
+        "precision": 1.0,
+        "recall": 0.13592233009708737,
+        "f1": 0.23931623931623933
+      }
+    },
+    "s2": {
+      "best_share_of_cells_seen_within_3d": 0.001,
+      "compared": false
+    }
+  },
+  {
+    "product": "EMSR650_AOI03_DEL_PRODUCT",
+    "basin": "lower_limpopo",
+    "aoi": "Bilene",
+    "activation": "https://mapping.emergency.copernicus.eu/activations/EMSR650/",
+    "ems_sensor": "Pleiades-1A-1B",
+    "ems_date": "2023-02-16",
+    "independent_of_s1": true,
+    "analysed_cells": 60,
+    "ems_flooded_cells": 0,
+    "s1": {
+      "best_share_of_cells_seen_within_3d": 1.0,
+      "compared": true,
+      "day_gap": -3,
+      "date": "2023-02-13",
+      "cells": 60,
+      "ems_flooded": 0,
+      "ours_flooded": 0,
+      "precision": null,
+      "recall": null,
+      "f1": null,
+      "sensitivity_ems_frac_0.5": {
+        "cells": 60,
+        "ems_flooded": 0,
+        "ours_flooded": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null
+      },
+      "vs_any_water": {
+        "cells": 60,
+        "ems_flooded": 25,
+        "ours_flooded": 0,
+        "precision": null,
+        "recall": 0.0,
+        "f1": 0.0
+      }
+    },
+    "s2": {
+      "best_share_of_cells_seen_within_3d": 0.0,
+      "compared": false
+    }
   }
 ]
