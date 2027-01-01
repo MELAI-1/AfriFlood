@@ -265,3 +265,20 @@ def test_gbdt_is_fitted_like_the_ablation_and_served_like_the_net(
     np.testing.assert_array_equal(
         out["mean"], TabularForecaster.load(path).predict(b, day)["mean"]
     )
+
+
+def test_rebuilt_cube_refreshes_the_serving_cache(tmp_path) -> None:
+    s = Settings(
+        data_dir=tmp_path / "data",
+        cache_dir=tmp_path / "cache",
+        model_dir=tmp_path / "models",
+        summary_path=tmp_path / "missing.json",
+    )
+    make_demo_basin(s.data_dir, n_days=40, size=16)
+    old = BasinStore(s).get(DEMO_ID)._arr("rain").copy()
+    path = s.data_dir / f"{DEMO_ID}-real-s1.npz"
+    z = dict(np.load(path))
+    z["rain_obs"] = z["rain_obs"] + 1.0
+    np.savez(path, **z)
+    new = BasinStore(s).get(DEMO_ID)._arr("rain")
+    np.testing.assert_allclose(new, old + 1.0)

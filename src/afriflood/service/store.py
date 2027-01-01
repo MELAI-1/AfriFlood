@@ -215,11 +215,16 @@ class BasinStore:
         """Unpack a basin's cubes into the memory-mappable serving cache (once)."""
         root = self.settings.cache_dir / basin_id
         meta_path = root / "meta.json"
+        src = self.settings.data_dir
+        stamp = _source_stamp(src, basin_id)
         if meta_path.exists() and not force:
             meta = json.loads(meta_path.read_text())
-            if meta.get("cache_version") == CACHE_VERSION:
+            # a rebuilt cube invalidates the cache (a stale one once fed a model
+            # the pre-fix cube of a coastal basin)
+            if meta.get("cache_version") == CACHE_VERSION and (
+                not stamp or meta.get("source_stamp") == stamp
+            ):
                 return root
-        src = self.settings.data_dir
         if not (src / f"{basin_id}-real-s1.npz").exists():
             raise BasinNotFoundError(basin_id)
         root.mkdir(parents=True, exist_ok=True)
@@ -271,6 +276,7 @@ class BasinStore:
         start = cube_meta.get("start_date", "2015-01-01")
         meta = {
             "cache_version": CACHE_VERSION,
+            "source_stamp": stamp,
             "id": basin_id,
             "name": cube_meta.get("name"),
             "source": cube_meta.get("source"),
@@ -382,3 +388,14 @@ def _write_timeseries(root: Path, meta: dict) -> None:
             round(float(fv), 5) if ov > 0 else None for fv, ov in zip(f, o, strict=True)
         ]
     (root / "timeseries.json").write_text(json.dumps(out))
+
+
+def _source_stamp(src: Path, basin_id: str) -> dict:
+    """Size and modification time of a basin's cubes, to detect a rebuild."""
+    out = {}
+    for s in SENSORS:
+        p = src / f"{basin_id}-real-{s}.npz"
+        if p.exists():
+            st = p.stat()
+            out[s] = [st.st_size, st.st_mtime_ns]
+    return out

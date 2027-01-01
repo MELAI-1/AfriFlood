@@ -29,5 +29,5 @@ Columns:
 | Okavango Delta, Botswana | Southern African | [1, 2, 3, 4, 12] | 89% / 26% | screened | 59% | 51% / 83% | 98% | 2% |
 | Niger–Benue confluence, Nigeria | Guinean | [6, 7, 8, 9, 10] | 47% / 16% | corroborated | 60% | 66% / 89% | 73% | 95% |
 | Oti River, Togo | Sudanian | [6, 7, 8, 9, 10] | 44% / 15% | corroborated | 59% | 56% / 78% | 63% | 79% |
-| Pungwe–Buzi near Beira, Mozambique | Southern African | [1, 2, 3, 4, 5] | 40% / 18% | excluded | 66% | n/a / n/a | n/a | n/a |
-| Lower Limpopo, Mozambique | Southern African | [1, 2, 3, 4, 5] | 42% / 20% | corroborated | 63% | 54% / 71% | n/a | 70% |
+| Pungwe–Buzi near Beira, Mozambique | Southern African | [1, 2, 3, 4, 12] | 40% / 18% | excluded | 66% | n/a / n/a | n/a | n/a |
+| Lower Limpopo, Mozambique | Southern African | [1, 2, 3, 4, 12] | 42% / 20% | corroborated | 63% | 54% / 71% | n/a | 65% |
