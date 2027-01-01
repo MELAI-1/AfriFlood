@@ -239,6 +239,12 @@ not pre-registered ones. 3-day PR-AUC on 2026:
 Full results: [extension](docs/results_blind_2026_ext.md),
 [EMS basins](docs/results_blind_2026_ems.md).
 
+**When not to trust a forecast** (post hoc, after the blind test): keeping the
+80 % most confident cell-windows cuts their Brier score by 84 % on average.
+The forecast's own probability is the best guide. Seed disagreement, image age
+and input novelty, fused as in SHRUG-FM, add nothing
+([details](docs/results_selective_2026.md)).
+
 ```bash
 afriflood demo          # synthetic basin + small model + web app: http://127.0.0.1:8000
 ```

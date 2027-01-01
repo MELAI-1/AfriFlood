@@ -399,6 +399,48 @@ def fig_blind(lead: str = "3d") -> Path | None:
     return save(fig, "fig5_blind_2026")
 
 
+def fig_selective() -> Path | None:
+    """Risk-coverage on the 2026 cells: which signal best tells when to abstain."""
+    f = Path("docs/results_selective_2026.json")
+    if not f.exists():
+        return None
+    res = json.loads(f.read_text())
+    grid = list(res["grid"])
+    curves = res["mean_relative_curve"]
+    style = {  # label, colour, line style, marker
+        "random": ("random order", GREY, (0, (1, 1.5)), None),
+        "age": ("age of last image", ORANGE, (0, (4, 1.5)), "s"),
+        "mi": ("seed disagreement", PURPLE, (0, (2, 1)), "^"),
+        "entropy": ("forecast entropy", SKY, "-", "o"),
+        "tree": ("fused signals (tree)", BLUE, "-", "D"),
+        "oracle": ("oracle", BLACK, (0, (0.6, 1.2)), None),
+    }
+    fig, ax = plt.subplots(figsize=(COL, 2.35))
+    for k, (lab, c, ls, mk) in style.items():
+        y = curves[k]
+        ax.plot(
+            grid,
+            y,
+            color=c,
+            ls=ls,
+            lw=2.6 if k == "entropy" else 1.0,
+            label=lab,
+            marker=mk,
+            markevery=(3, 7) if k == "entropy" else 7,
+            markersize=3.2,
+            zorder=3 if k == "tree" else 2,
+        )
+    ax.set_xlim(0, 1.0)
+    ax.set_ylim(0, None)
+    ax.set_xlabel("coverage (share of cell-windows kept)")
+    ax.set_ylabel("Brier on kept / Brier on all")
+    ax.grid(True, axis="both")
+    ax.tick_params(axis="y", length=2.5)
+    ax.legend(loc="lower left", bbox_to_anchor=(-0.02, 1.0), ncol=2, handlelength=2.4)
+    fig.subplots_adjust(left=0.15, right=0.98, top=0.76, bottom=0.17)
+    return save(fig, "fig7_selective")
+
+
 def main() -> None:
     bias = load_bias()
     print("basins with label-bias results:", list(bias))
@@ -407,6 +449,7 @@ def main() -> None:
         fig_africa(bias),
         fig_synthetic(),
         fig_blind(),
+        fig_selective(),
     ):
         if f is not None:
             print(f)
