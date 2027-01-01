@@ -1,0 +1,73 @@
+{
+  "year": 2026,
+  "frozen_at": "2027-01-01T05:10:41+00:00",
+  "code_commit": "2fef98651e7b06e673a6c472ce829b69f6809674",
+  "library_version": "0.3.0",
+  "rules": {
+    "issue_days": "every day d of the target year such that CHIRPS rain exists for each of the 7 days d-6..d and d+7 is not after the last Sentinel-1 acquisition of the extraction",
+    "labels": "Sentinel-1, observed cells only (unobserved is not dry), frozen label settings",
+    "references": "climatology and persistence fitted on the frozen training period",
+    "intervals": "95 % paired block bootstrap over 30-day blocks, 1000 resamples",
+    "primary": "3-day PR-AUC: the model beats a reference in a basin if the 95 % interval of (model - reference) lies above 0",
+    "secondary": "same at 1 and 7 days, and for Brier skill",
+    "reporting": "all basins, horizons and metrics are reported, whatever the outcome"
+  },
+  "basins": {
+    "niger_lokoja": {
+      "model_sha256": "c0aaf8809f488679734fb4025b956905696bc334a0338c269064f0eec31aa09c",
+      "gbdt_sha256": "331444318cd2b51c31413865cd046b9f50797312ab2f319dc9d14c2c04916962",
+      "sensor": "s1",
+      "train_period": [
+        "2015-01-31",
+        "2022-09-09"
+      ],
+      "history_inputs": true,
+      "calibration": null,
+      "data_end": "2025-12-31",
+      "labels": {
+        "min_obs_frac": 0.5,
+        "min_excess": 0.1,
+        "hand_max": 15.0,
+        "unreliable_months": []
+      }
+    },
+    "oti": {
+      "model_sha256": "bc4331f29789a3e5d42f0ce417a9ccd38d14f1cad1f5ad7b56d6139df9804c88",
+      "gbdt_sha256": "47d670ecb44933abe535810eca6295b1f48f92e8851841ee5ff97914a2b532f1",
+      "sensor": "s1",
+      "train_period": [
+        "2015-01-31",
+        "2022-09-09"
+      ],
+      "history_inputs": true,
+      "calibration": null,
+      "data_end": "2025-12-31",
+      "labels": {
+        "min_obs_frac": 0.5,
+        "min_excess": 0.1,
+        "hand_max": 15.0,
+        "unreliable_months": []
+      }
+    },
+    "lower_limpopo": {
+      "model_sha256": "bb43f05419e274ccc98068e7fd34d3e27e1cb9fac31caaf60aca8c1f52c93a8c",
+      "gbdt_sha256": "383df4d877e020289296786f268c3fec7a08df3f35c14cdadcbe46aff9d844ea",
+      "sensor": "s1",
+      "train_period": [
+        "2015-01-31",
+        "2022-09-09"
+      ],
+      "history_inputs": true,
+      "calibration": null,
+      "data_end": "2025-12-31",
+      "labels": {
+        "min_obs_frac": 0.5,
+        "min_excess": 0.1,
+        "hand_max": 15.0,
+        "unreliable_months": [
+          9
+        ]
+      }
+    }
+  }
+}
