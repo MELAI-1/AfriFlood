@@ -338,7 +338,7 @@ No EMS map covers the Bénoué or Ubangi boxes.
 | Module | Contents |
 |---|---|
 | `afriflood.datasets` | `FloodCube` (latent flood / sensor observation / input availability), `FloodTileDataset`, AfriFlood-Synth, Earth Engine extraction, real-cube assembly (HAND, sensor-only false-alarm screening) |
-| `afriflood.models` | `AfriFloodNet`: modality gating, river routing on the drainage graph, monotone discrete-time hazard head |
+| `afriflood.models` | `AfriFloodNet`: modality gating, river routing on the drainage graph, monotone discrete-time hazard head ([diagram and details](docs/architecture.md)) |
 | `afriflood.baselines` | climatology, persistence, logistic regression, gradient boosting |
 | `afriflood.splits` | temporal, leave-region-out and spatial-block splits with leakage gaps |
 | `afriflood.metrics`, `.calibration` | PR-AUC, Brier/BSS, ECE, block bootstrap; temperature scaling |

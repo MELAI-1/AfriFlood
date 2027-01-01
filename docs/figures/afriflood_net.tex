@@ -1,0 +1,72 @@
+% AfriFlood-Net as trained on the real basins (src/afriflood/models/hazard.py,
+% history_channels=6, drop_groups=("season",)). Compile: pdflatex afriflood_net.tex
+\documentclass[tikz,border=1pt]{standalone}
+\usepackage[scaled]{helvet}\renewcommand{\familydefault}{\sfdefault}
+\usepackage[T1]{fontenc}
+\usetikzlibrary{positioning,arrows.meta,calc,fit}
+\definecolor{okblue}{HTML}{0072B2}\definecolor{okorange}{HTML}{E69F00}
+\definecolor{okgreen}{HTML}{009E73}\definecolor{okverm}{HTML}{D55E00}
+\definecolor{okpurple}{HTML}{CC79A7}
+\tikzset{
+  box/.style={draw=black!70, line width=0.6pt, rounded corners=1.5pt,
+              minimum height=6.2mm, align=center, font=\footnotesize, inner sep=2.5pt},
+  inp/.style={box, fill=okblue!10, minimum width=33mm, text width=33mm, font=\scriptsize, minimum height=6.4mm},
+  enc/.style={box, fill=black!4, minimum width=7mm, font=\scriptsize, minimum height=6.4mm},
+  core/.style={box, fill=okgreen!12},
+  rout/.style={box, fill=okorange!18},
+  head/.style={box, fill=okverm!12},
+  arr/.style={-{Latex[length=1.6mm]}, line width=0.6pt, draw=black!70},
+  lab/.style={font=\scriptsize, text=black!70},
+}
+\begin{document}
+\begin{tikzpicture}[node distance=1.4mm and 2.2mm]
+  % ---- inputs (issue day t, per 1 km cell)
+  \node[inp] (i1) {past rain, 7 d (log)\\+ 7 missing flags};
+  \node[inp, below=of i1] (i2) {30-day rain total};
+  \node[inp, below=of i2] (i3) {terrain: elevation,\\upstream area, built-up};
+  \node[inp, below=of i3] (i4) {last 3 days: max flood,\\share observed};
+  \node[inp, below=of i4] (i5) {history: last image (wet/dry), its\\age, climatology at 1/3/7 d};
+  \node[inp, below=of i5, fill=black!3, text=black!50, draw=black!35] (i6) {rain forecast 1/3/7 d\\(zeros: none at issue time)};
+  \node[lab, above=0.6mm of i1.north west, anchor=south west] {inputs at issue day $t$ (25 channels), each group encoded to 32 channels};
+  % ---- per-group 1x1 encoders
+  \foreach \k in {1,...,6} { \node[enc, right=of i\k] (e\k) {$1{\times}1$}; }
+  % ---- fusion
+  \path let \p1=(e1.north), \p2=(e6.south) in
+     node[core, anchor=north west, minimum width=13mm, text width=11mm, minimum height=\y1-\y2]
+     (fuse) at ($(e1.north east)+(4mm,0)$) {gated\\sum\\[1mm]\scriptsize $a f$\\\scriptsize $+(1{-}a)m$};
+  \foreach \k in {1,...,6} { \draw[arr] (i\k) -- (e\k); \draw[arr] (e\k.east) -- (fuse.west |- e\k); }
+  \node[lab, below=0.6mm of fuse, text width=24mm, align=center] {$a$: availability\\$m$: learnt ``missing''};
+  % ---- river routing
+  \node[rout, right=4mm of fuse, yshift=13mm, text width=22mm] (route)
+       {river routing\\\scriptsize 24 hops downstream,\\learnt decay};
+  \node[core, right=4mm of fuse, yshift=-4mm, circle, minimum size=4mm, inner sep=0pt] (plus) {$+$};
+  \draw[arr] (fuse.east |- plus) -- (plus);
+  \draw[arr] (fuse.east |- route.west) -- (route.west);
+  \draw[arr] (route.south) |- ($(plus.north)+(0,2mm)$) -- (plus.north);
+  % ---- U-Net
+  \node[core, right=4mm of plus, text width=8mm] (u1) {conv\\32};
+  \node[core, right=2.5mm of u1, yshift=-9mm, text width=8mm] (u2) {conv\\64};
+  \node[core, right=2.5mm of u2, text width=8mm] (u3) {conv\\64};
+  \node[core, right=2.5mm of u3, yshift=9mm, text width=8mm] (u4) {conv\\32};
+  \draw[arr] (plus) -- (u1);
+  \draw[arr] (u1) -- node[lab, left, pos=0.3] {pool} (u2);
+  \draw[arr] (u2) -- (u3);
+  \draw[arr] (u3) -- node[lab, right, pos=0.7] {up} (u4);
+  \draw[arr] (u1) -- node[lab, above] {skip} (u4);
+  \node[draw=black!40, dashed, rounded corners=2pt, inner sep=2mm, fit=(u1)(u2)(u3)(u4)] (unet) {};
+  \node[lab, anchor=north east] at (unet.south east) {small U-Net: $3{\times}3$ convs, pixel norm};
+  % ---- local path
+  \node[core, below=7mm of u3, text width=20mm] (loc) {local path\\\scriptsize $1{\times}1$ conv, per pixel};
+  \draw[arr] (plus.south) |- (loc.west);
+  % ---- head
+  \node[head, right=5mm of u4, yshift=-9mm, text width=16mm] (hz)
+       {hazard head\\\scriptsize daily $\lambda_1..\lambda_7$};
+  \draw[arr] (u4.east) -| (hz.north);
+  \draw[arr] (loc.east) -| (hz.south);
+  \node[head, right=3mm of hz, text width=25mm] (out)
+       {P(flood within $h$ d)\\[0.5mm]\scriptsize $1-\Pi_{d\le h}(1-\lambda_d)$\\\scriptsize $h=1,3,7$};
+  \draw[arr] (hz) -- (out);
+  \node[lab, below=1mm of out, text width=30mm, align=center]
+       {loss on observed cells only;\\mean of 3 seeds};
+\end{tikzpicture}
+\end{document}
